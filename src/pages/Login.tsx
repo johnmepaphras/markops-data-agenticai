@@ -64,6 +64,10 @@ export default function Login() {
     return Object.keys(newErrors).length === 0;
   };
 
+  // Valid mock credentials
+  const VALID_EMAIL = "admin@markops.ai";
+  const VALID_PASSWORD = "Rr5424@tysw12345";
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -77,13 +81,20 @@ export default function Login() {
     // Simulate API call delay
     await new Promise((resolve) => setTimeout(resolve, 1200));
     
-    // Mock authentication - accepts any valid email/password
+    // Check against valid mock credentials
+    if (email !== VALID_EMAIL || password !== VALID_PASSWORD) {
+      setErrors({ general: "Invalid email or password. Please try again." });
+      setIsLoading(false);
+      return;
+    }
+    
+    // Mock authentication - only accepts valid credentials
     const mockUser = {
       id: "user_001",
-      email: email,
-      name: email.split("@")[0],
+      email: VALID_EMAIL,
+      name: "Admin",
       role: "Marketing Manager",
-      company: "Enterprise Corp",
+      company: "Markops AI",
       avatar: null,
       loginTime: new Date().toISOString(),
     };
@@ -110,28 +121,9 @@ export default function Login() {
     // Simulate SSO redirect delay
     await new Promise((resolve) => setTimeout(resolve, 800));
     
-    // Mock SSO authentication
-    const mockUser = {
-      id: "user_sso_" + provider,
-      email: `user@${provider}.com`,
-      name: `${provider.charAt(0).toUpperCase() + provider.slice(1)} User`,
-      role: "Marketing Manager",
-      company: "Enterprise Corp",
-      avatar: null,
-      loginTime: new Date().toISOString(),
-      provider,
-    };
-
-    const sessionData = {
-      user: mockUser,
-      token: `mock_${provider}_token_` + Date.now(),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    };
-
-    localStorage.setItem("markops_session", JSON.stringify(sessionData));
-    
+    // SSO is disabled - only mock credentials work
+    setErrors({ general: "SSO is disabled. Please use email/password login." });
     setIsLoading(false);
-    navigate("/dashboard");
   };
 
   const benefits = [
