@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Mic, MicOff, Paperclip, X } from "lucide-react";
+import { Send, Mic, MicOff, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -14,8 +14,8 @@ interface ChatInputProps {
 export function ChatInput({ 
   onSend, 
   disabled, 
-  placeholder = "Ask me anything about your campaigns, leads, budgets...",
-  maxLength = 500 
+  placeholder = "Ask about campaign performance...",
+  maxLength = 2000 
 }: ChatInputProps) {
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
@@ -31,9 +31,9 @@ export function ChatInput({
       recognitionInstance.interimResults = true;
       recognitionInstance.lang = 'en-US';
 
-      recognitionInstance.onresult = (event) => {
+      recognitionInstance.onresult = (event: any) => {
         const transcript = Array.from(event.results)
-          .map(result => result[0].transcript)
+          .map((result: any) => result[0].transcript)
           .join('');
         setInput(transcript);
       };
@@ -92,7 +92,7 @@ export function ChatInput({
   };
 
   return (
-    <div className="border-t border-border bg-background/50 backdrop-blur-sm p-4">
+    <div className="border-t border-border bg-background/50 backdrop-blur-sm p-4 space-y-2">
       <div className="flex items-end gap-3">
         {/* Attach Button */}
         <Button
@@ -103,6 +103,23 @@ export function ChatInput({
         >
           <Paperclip className="h-5 w-5" />
         </Button>
+
+        {/* Voice Input Button */}
+        {recognition && (
+          <Button
+            variant={isRecording ? "destructive" : "ghost"}
+            size="icon"
+            className={cn("shrink-0 h-10 w-10", isRecording && "animate-pulse")}
+            onClick={toggleRecording}
+            disabled={disabled}
+          >
+            {isRecording ? (
+              <MicOff className="h-5 w-5" />
+            ) : (
+              <Mic className="h-5 w-5" />
+            )}
+          </Button>
+        )}
 
         {/* Input Area */}
         <div className="flex-1 relative">
@@ -123,28 +140,11 @@ export function ChatInput({
           </div>
         </div>
 
-        {/* Voice Input Button */}
-        {recognition && (
-          <Button
-            variant={isRecording ? "destructive" : "ghost"}
-            size="icon"
-            className={cn("shrink-0 h-10 w-10", isRecording && "animate-pulse")}
-            onClick={toggleRecording}
-            disabled={disabled}
-          >
-            {isRecording ? (
-              <MicOff className="h-5 w-5" />
-            ) : (
-              <Mic className="h-5 w-5" />
-            )}
-          </Button>
-        )}
-
         {/* Send Button */}
         <Button
           onClick={handleSend}
           disabled={!input.trim() || disabled}
-          className="shrink-0 h-10 w-10"
+          className="shrink-0 h-10 w-10 rounded-full"
           size="icon"
         >
           <Send className="h-5 w-5" />
@@ -153,11 +153,16 @@ export function ChatInput({
 
       {/* Recording Indicator */}
       {isRecording && (
-        <div className="flex items-center gap-2 mt-2 text-sm text-destructive">
+        <div className="flex items-center gap-2 text-sm text-destructive">
           <span className="w-2 h-2 rounded-full bg-destructive animate-pulse" />
           Listening... Speak now
         </div>
       )}
+
+      {/* Disclaimer */}
+      <p className="text-xs text-muted-foreground text-center">
+        AI can make mistakes. Please verify important data.
+      </p>
     </div>
   );
 }

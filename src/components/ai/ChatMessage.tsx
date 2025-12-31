@@ -1,19 +1,17 @@
 import { format } from "date-fns";
-import { Sparkles, ThumbsUp, ThumbsDown, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Sparkles, ThumbsUp, ThumbsDown, TrendingUp, TrendingDown, Minus, Pause, Pencil } from "lucide-react";
 import { Message, RichContent } from "@/lib/ai-chat-data";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
-  LineChart,
-  Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  BarChart,
-  Bar,
 } from "recharts";
 
 interface ChatMessageProps {
@@ -44,75 +42,112 @@ export function ChatMessage({ message, onAction, onFeedback, isStreaming }: Chat
       )}
       
       <div className={cn("max-w-[85%] space-y-3", isUser && "order-first")}>
-        <div
-          className={cn(
-            "p-4 rounded-2xl",
-            isUser
-              ? "bg-primary text-primary-foreground rounded-br-md"
-              : "bg-secondary/80 border border-border/50 rounded-bl-md"
-          )}
-        >
-          {!isUser && (
-            <div className="flex items-center gap-2 mb-2 pb-2 border-b border-border/30">
-              <span className="text-sm font-medium text-foreground">AI Assistant</span>
-              {isStreaming && (
-                <span className="flex gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }} />
-                </span>
-              )}
+        {/* User message bubble */}
+        {isUser && (
+          <div className="p-4 rounded-2xl bg-primary text-primary-foreground rounded-br-md">
+            <div className="text-sm leading-relaxed whitespace-pre-wrap">
+              {message.content}
             </div>
-          )}
-          
-          <div className="text-sm leading-relaxed whitespace-pre-wrap">
-            {message.content}
           </div>
-        </div>
-
-        {/* Rich Content */}
-        {message.richContent && !isUser && (
-          <RichContentDisplay content={message.richContent} onAction={onAction} />
         )}
 
-        {/* Timestamp and Feedback */}
+        {/* Assistant message */}
+        {!isUser && (
+          <div className="space-y-3">
+            {/* Text content with highlighted values */}
+            <div className="p-4 rounded-2xl bg-secondary/80 border border-border/50 rounded-bl-md">
+              <div className="flex items-center gap-2 mb-2 pb-2 border-b border-border/30">
+                <span className="text-sm font-medium text-foreground">AI Assistant</span>
+                {isStreaming && (
+                  <span className="flex gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }} />
+                  </span>
+                )}
+              </div>
+              
+              <div className="text-sm leading-relaxed whitespace-pre-wrap">
+                {/* Parse content for highlighted values */}
+                {message.content.split(/(\d+\.?\d*%|\$\d+[\d,.]*)/).map((part, idx) => {
+                  if (/^\d+\.?\d*%$/.test(part) || /^\$\d+[\d,.]*$/.test(part)) {
+                    return (
+                      <span key={idx} className="text-primary font-semibold">
+                        {part}
+                      </span>
+                    );
+                  }
+                  return part;
+                })}
+              </div>
+            </div>
+
+            {/* Rich Content */}
+            {message.richContent && (
+              <RichContentDisplay content={message.richContent} onAction={onAction} />
+            )}
+
+            {/* Action Buttons & Feedback Row */}
+            <div className="flex items-center justify-between">
+              {message.richContent?.actions && message.richContent.actions.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {message.richContent.actions.slice(0, 2).map((action, idx) => (
+                    <Button
+                      key={idx}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onAction?.(action.action)}
+                      className="gap-1"
+                    >
+                      {action.action === 'pause-campaign' && <Pause className="w-3 h-3" />}
+                      {action.action === 'adjust-bids' && <Pencil className="w-3 h-3" />}
+                      {action.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+
+              {onFeedback && (
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={cn(
+                      "h-7 w-7",
+                      message.feedback === 'positive' && "text-green-500"
+                    )}
+                    onClick={() => onFeedback(message.id, 'positive')}
+                  >
+                    <ThumbsUp className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={cn(
+                      "h-7 w-7",
+                      message.feedback === 'negative' && "text-red-500"
+                    )}
+                    onClick={() => onFeedback(message.id, 'negative')}
+                  >
+                    <ThumbsDown className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Timestamp */}
         <div className={cn("flex items-center gap-2", isUser ? "justify-end" : "justify-start")}>
           <span className="text-xs text-muted-foreground">
             {format(new Date(message.timestamp), 'h:mm a')}
           </span>
-          
-          {!isUser && onFeedback && (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  "h-6 w-6",
-                  message.feedback === 'positive' && "text-green-500"
-                )}
-                onClick={() => onFeedback(message.id, 'positive')}
-              >
-                <ThumbsUp className="h-3 w-3" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  "h-6 w-6",
-                  message.feedback === 'negative' && "text-red-500"
-                )}
-                onClick={() => onFeedback(message.id, 'negative')}
-              >
-                <ThumbsDown className="h-3 w-3" />
-              </Button>
-            </div>
-          )}
         </div>
       </div>
 
       {isUser && (
-        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-          <span className="text-xs font-medium">You</span>
+        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0 text-xs font-medium">
+          You
         </div>
       )}
     </div>
@@ -127,7 +162,7 @@ function RichContentDisplay({
   onAction?: (action: string) => void;
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Metrics Grid */}
       {content.metrics && content.metrics.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
@@ -203,24 +238,30 @@ function RichContentDisplay({
         </Card>
       )}
 
-      {/* Generic Table */}
+      {/* Generic Table with "View all" link */}
       {content.table && (
         <Card className="p-4 bg-background/50 overflow-x-auto">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-medium">Top Cost Drivers</span>
+            <Button variant="link" size="sm" className="text-xs h-auto p-0">
+              View all
+            </Button>
+          </div>
           <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                {content.table.headers.map((header, idx) => (
-                  <th key={idx} className={cn("py-2 font-medium", idx === 0 ? "text-left" : "text-right")}>
-                    {header}
-                  </th>
-                ))}
-              </tr>
-            </thead>
             <tbody>
-              {content.table.rows.map((row, rIdx) => (
+              {content.table.rows.slice(0, 3).map((row, rIdx) => (
                 <tr key={rIdx} className="border-b border-border/50 last:border-0">
                   {row.map((cell, cIdx) => (
-                    <td key={cIdx} className={cn("py-2", cIdx === 0 ? "text-left font-medium" : "text-right")}>
+                    <td 
+                      key={cIdx} 
+                      className={cn(
+                        "py-2", 
+                        cIdx === 0 ? "text-left" : "text-right",
+                        cIdx === row.length - 1 && typeof cell === 'string' && cell.includes('$') 
+                          ? rIdx === 0 ? "text-destructive font-medium" : "text-muted-foreground"
+                          : ""
+                      )}
+                    >
                       {cell}
                     </td>
                   ))}
@@ -244,22 +285,6 @@ function RichContentDisplay({
             ))}
           </ul>
         </Card>
-      )}
-
-      {/* Action Buttons */}
-      {content.actions && content.actions.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {content.actions.map((action, idx) => (
-            <Button
-              key={idx}
-              variant={action.variant || 'default'}
-              size="sm"
-              onClick={() => onAction?.(action.action)}
-            >
-              {action.label}
-            </Button>
-          ))}
-        </div>
       )}
     </div>
   );

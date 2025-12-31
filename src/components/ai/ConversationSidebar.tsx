@@ -8,7 +8,9 @@ import {
   Download, 
   MoreVertical,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  HelpCircle,
+  LogOut,
 } from "lucide-react";
 import { Conversation, groupConversationsByDate } from "@/lib/ai-chat-data";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { useNavigate } from "react-router-dom";
 
 interface ConversationSidebarProps {
   conversations: Conversation[];
@@ -44,6 +47,7 @@ export function ConversationSidebar({
   onDeleteConversation,
   onExportConversation,
 }: ConversationSidebarProps) {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     'Today': true,
@@ -65,6 +69,11 @@ export function ConversationSidebar({
     }));
   };
 
+  const handleLogout = () => {
+    localStorage.removeItem("markops_session");
+    navigate("/login");
+  };
+
   return (
     <div className="w-64 border-r border-border bg-secondary/30 flex flex-col h-full">
       {/* Header */}
@@ -73,16 +82,6 @@ export function ConversationSidebar({
           <Plus className="w-4 h-4 mr-2" />
           New Chat
         </Button>
-        
-        <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search conversations..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 h-8 text-sm"
-          />
-        </div>
       </div>
 
       {/* Conversation List */}
@@ -97,7 +96,7 @@ export function ConversationSidebar({
                 open={expandedGroups[group] ?? false}
                 onOpenChange={() => toggleGroup(group)}
               >
-                <CollapsibleTrigger className="flex items-center gap-2 w-full px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+                <CollapsibleTrigger className="flex items-center gap-2 w-full px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground uppercase tracking-wide">
                   {expandedGroups[group] ? (
                     <ChevronDown className="w-3 h-3" />
                   ) : (
@@ -130,6 +129,27 @@ export function ConversationSidebar({
           )}
         </div>
       </ScrollArea>
+
+      {/* Bottom Actions */}
+      <div className="border-t border-border p-3 space-y-1">
+        <Button
+          variant="ghost"
+          className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
+          size="sm"
+        >
+          <HelpCircle className="w-4 h-4" />
+          Help & Updates
+        </Button>
+        <Button
+          variant="ghost"
+          className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
+          size="sm"
+          onClick={handleLogout}
+        >
+          <LogOut className="w-4 h-4" />
+          Log out
+        </Button>
+      </div>
     </div>
   );
 }
@@ -159,13 +179,15 @@ function ConversationItem({
       )}
       onClick={onSelect}
     >
-      <MessageSquare className="w-4 h-4 shrink-0" />
+      <div 
+        className={cn(
+          "w-2 h-2 rounded-sm shrink-0",
+          isActive ? "bg-primary" : "bg-muted-foreground/30"
+        )}
+      />
       
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium truncate">{conversation.title}</div>
-        <div className="text-xs text-muted-foreground">
-          {format(new Date(conversation.updatedAt), 'MMM d, h:mm a')}
-        </div>
       </div>
 
       <DropdownMenu>
