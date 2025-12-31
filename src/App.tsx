@@ -7,7 +7,8 @@ import { AppLayout } from "@/components/layout/AppLayout";
 
 // Pages
 import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
+import MarketingDashboard from "./pages/MarketingDashboard";
+import CampaignPerformance from "./pages/CampaignPerformance";
 import NotFound from "./pages/NotFound";
 import BudgetTracker from "./pages/BudgetTracker";
 import Leads from "./pages/Leads";
@@ -32,7 +33,8 @@ const App = () => (
 
           {/* Protected Routes with App Layout */}
           <Route element={<AppLayout />}>
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard" element={<MarketingDashboard />} />
+            <Route path="/campaigns" element={<CampaignPerformance />} />
             <Route path="/budget" element={<BudgetTracker />} />
             <Route path="/leads" element={<Leads />} />
             <Route path="/social-calendar" element={<SocialCalendar />} />
