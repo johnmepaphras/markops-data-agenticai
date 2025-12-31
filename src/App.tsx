@@ -2,14 +2,20 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 
 // Pages
-import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import NotFound from "./pages/NotFound";
+import BudgetTracker from "./pages/BudgetTracker";
+import Leads from "./pages/Leads";
+import SocialCalendar from "./pages/SocialCalendar";
+import Reports from "./pages/Reports";
+import Alerts from "./pages/Alerts";
+import AIAssistant from "./pages/AIAssistant";
+import SettingsPage from "./pages/Settings";
 
 const queryClient = new QueryClient();
 
@@ -21,20 +27,19 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           {/* Public Routes */}
-          <Route path="/" element={<Index />} />
+          <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<Login />} />
 
           {/* Protected Routes with App Layout */}
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/campaigns" element={<Dashboard />} />
-            <Route path="/budget" element={<Dashboard />} />
-            <Route path="/leads" element={<Dashboard />} />
-            <Route path="/social" element={<Dashboard />} />
-            <Route path="/assistant" element={<Dashboard />} />
-            <Route path="/reports" element={<Dashboard />} />
-            <Route path="/alerts" element={<Dashboard />} />
-            <Route path="/settings" element={<Dashboard />} />
+            <Route path="/budget" element={<BudgetTracker />} />
+            <Route path="/leads" element={<Leads />} />
+            <Route path="/social-calendar" element={<SocialCalendar />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/alerts" element={<Alerts />} />
+            <Route path="/ai-assistant" element={<AIAssistant />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
 
           {/* Catch-all */}
