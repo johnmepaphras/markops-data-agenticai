@@ -160,9 +160,9 @@ export default function Login() {
   return (
     <div className="min-h-screen flex dark">
       {/* Left Panel - Branding */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-[hsl(222,47%,8%)]">
         {/* Animated Background Gradient */}
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-background to-accent/20" />
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-accent/20" />
         <div className="absolute inset-0">
           <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-primary/30 via-transparent to-accent/20 animate-pulse" style={{ animationDuration: '4s' }} />
           <div className="absolute top-20 left-20 w-72 h-72 rounded-full bg-primary/20 blur-3xl animate-pulse" style={{ animationDuration: '3s' }} />
@@ -185,26 +185,26 @@ export default function Login() {
           {/* Logo */}
           <div className="flex items-center gap-3">
             <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/25">
-              <span className="text-xl font-bold text-primary-foreground">MA</span>
+              <span className="text-xl font-bold text-white">MA</span>
             </div>
             <div>
-              <span className="text-2xl font-bold text-foreground">
+              <span className="text-2xl font-bold text-white">
                 Markops<span className="text-primary">AI</span>
               </span>
-              <p className="text-xs text-muted-foreground">Enterprise Marketing Intelligence</p>
+              <p className="text-xs text-white/60">Enterprise Marketing Intelligence</p>
             </div>
           </div>
 
           {/* Hero Content */}
           <div className="space-y-8">
             <div className="space-y-4">
-              <h1 className="text-4xl xl:text-5xl font-bold text-foreground leading-tight">
+              <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight">
                 Marketing Performance<br />
                 <span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
                   Analytics
                 </span>
               </h1>
-              <p className="text-lg text-muted-foreground max-w-md">
+              <p className="text-lg text-white/70 max-w-md">
                 AI-powered insights for enterprise marketing teams. Make data-driven decisions faster.
               </p>
             </div>
@@ -214,17 +214,17 @@ export default function Login() {
               {benefits.map((benefit, index) => (
                 <div 
                   key={index}
-                  className="flex items-start gap-4 p-4 rounded-xl bg-card/30 backdrop-blur-sm border border-border/30 transition-all duration-300 hover:bg-card/50 hover:border-primary/30"
+                  className="flex items-start gap-4 p-4 rounded-xl bg-white/5 backdrop-blur-sm border border-white/10 transition-all duration-300 hover:bg-white/10 hover:border-primary/30"
                   style={{ 
                     animationDelay: `${index * 100}ms`,
                   }}
                 >
-                  <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 text-primary shrink-0">
+                  <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/20 text-primary shrink-0">
                     <benefit.icon className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-semibold text-foreground">{benefit.title}</h3>
-                    <p className="text-sm text-muted-foreground">{benefit.description}</p>
+                    <h3 className="font-semibold text-white">{benefit.title}</h3>
+                    <p className="text-sm text-white/60">{benefit.description}</p>
                   </div>
                 </div>
               ))}
@@ -234,18 +234,18 @@ export default function Login() {
           {/* Footer Stats */}
           <div className="flex items-center gap-8 pt-4">
             <div className="text-center">
-              <p className="text-3xl font-bold text-foreground">500+</p>
-              <p className="text-xs text-muted-foreground">Enterprise Teams</p>
+              <p className="text-3xl font-bold text-white">500+</p>
+              <p className="text-xs text-white/60">Enterprise Teams</p>
             </div>
-            <div className="w-px h-10 bg-border" />
+            <div className="w-px h-10 bg-white/20" />
             <div className="text-center">
-              <p className="text-3xl font-bold text-foreground">$2.1B</p>
-              <p className="text-xs text-muted-foreground">Ad Spend Tracked</p>
+              <p className="text-3xl font-bold text-white">$2.1B</p>
+              <p className="text-xs text-white/60">Ad Spend Tracked</p>
             </div>
-            <div className="w-px h-10 bg-border" />
+            <div className="w-px h-10 bg-white/20" />
             <div className="text-center">
-              <p className="text-3xl font-bold text-foreground">99.9%</p>
-              <p className="text-xs text-muted-foreground">Uptime SLA</p>
+              <p className="text-3xl font-bold text-white">99.9%</p>
+              <p className="text-xs text-white/60">Uptime SLA</p>
             </div>
           </div>
         </div>
