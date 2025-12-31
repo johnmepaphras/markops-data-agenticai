@@ -1,5 +1,4 @@
 import { useState, useMemo } from "react";
-import { AppHeader } from "@/components/layout/AppHeader";
 import { ComplianceCard } from "@/components/social/ComplianceCard";
 import { MonthCalendar } from "@/components/social/MonthCalendar";
 import { WeekCalendar } from "@/components/social/WeekCalendar";
@@ -127,10 +126,12 @@ export default function SocialCalendar() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <AppHeader title="Social Media Calendar" subtitle="Schedule posts and track compliance across platforms" />
-
-      <div className="flex-1 p-6 space-y-6 overflow-hidden">
+    <div className="space-y-6 h-full overflow-hidden">
+      {/* Page Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Social Media Calendar</h1>
+        <p className="text-muted-foreground">Schedule posts and track compliance across platforms</p>
+      </div>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex items-center rounded-lg border border-border p-1">
@@ -184,7 +185,6 @@ export default function SocialCalendar() {
           </div>
           {view === "month" && <ComplianceCard monthStats={monthStats} weekStats={weekStats} />}
         </div>
-      </div>
 
       <DayDetailModal date={selectedDayDate} posts={posts} open={showDayModal} onOpenChange={setShowDayModal} onPostClick={handlePostClick} />
       <SchedulePostModal open={showScheduleModal} onOpenChange={setShowScheduleModal} onSchedule={handleSchedulePost} />

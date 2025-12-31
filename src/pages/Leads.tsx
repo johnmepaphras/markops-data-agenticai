@@ -1,5 +1,4 @@
 import { useState, useMemo, useCallback } from "react";
-import { AppHeader } from "@/components/layout/AppHeader";
 import { KanbanBoard } from "@/components/leads/KanbanBoard";
 import { LeadsTable } from "@/components/leads/LeadsTable";
 import { TableToolbar } from "@/components/leads/TableToolbar";
@@ -335,13 +334,12 @@ export default function Leads() {
   );
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <AppHeader
-        title="Lead Management"
-        subtitle="Track and manage leads with AI-powered scoring"
-      />
-
-      <div className="flex-1 p-6 space-y-6 overflow-hidden">
+    <div className="space-y-6 h-full overflow-hidden">
+      {/* Page Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Lead Management</h1>
+        <p className="text-muted-foreground">Track and manage leads with AI-powered scoring</p>
+      </div>
         {/* Page Actions */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -564,8 +562,6 @@ export default function Leads() {
             teamMembers={teamMembers}
           />
         )}
-      </div>
-
       {/* Filters Sidebar */}
       <FiltersSidebar
         isOpen={showFilters}
