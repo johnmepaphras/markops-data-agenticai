@@ -37,7 +37,7 @@ const navigation = [
   { name: "Social Calendar", href: "/social-calendar", icon: Calendar },
   { name: "Reports", href: "/reports", icon: FileText },
   { name: "Alerts", href: "/alerts", icon: Bell, badge: mockMetrics.alertsUnread.toString() },
-  { name: "AI Assistant", href: "/ai-assistant", icon: MessageSquare },
+  { name: "Markops AI", href: "/ai-assistant", icon: Sparkles, highlight: true },
 ];
 
 const bottomNav = [
@@ -113,6 +113,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {navigation.map((item) => {
           const isActive = location.pathname === item.href;
+          const isHighlighted = 'highlight' in item && item.highlight;
           return (
             <NavLink
               key={item.name}
@@ -121,13 +122,20 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                 "relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200",
                 isActive
                   ? "bg-sidebar-accent text-sidebar-primary"
-                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                isHighlighted && !isActive && "bg-gradient-to-r from-primary/20 to-accent/20 border border-primary/30 hover:from-primary/30 hover:to-accent/30"
               )}
             >
-              <item.icon className={cn("w-5 h-5 shrink-0", isActive && "text-sidebar-primary")} />
+              <item.icon className={cn(
+                "w-5 h-5 shrink-0",
+                isActive && "text-sidebar-primary",
+                isHighlighted && "text-primary"
+              )} />
               {!collapsed && (
                 <>
-                  <span className="flex-1">{item.name}</span>
+                  <span className={cn("flex-1", isHighlighted && "bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent font-semibold")}>
+                    {item.name}
+                  </span>
                   {item.badge && (
                     <Badge
                       variant={item.name === "Alerts" ? "critical" : "secondary"}
