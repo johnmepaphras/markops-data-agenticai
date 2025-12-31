@@ -212,7 +212,7 @@ export function ReportPreviewModal({
         {/* Page Navigation */}
         <div className="p-4 border-t flex items-center justify-between">
           <div className="text-sm text-muted-foreground">
-            Page 1 of {template.pages.replace(/\D/g, '') || '1'}
+            Page 1 of {template.estimatedPages}
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" disabled>

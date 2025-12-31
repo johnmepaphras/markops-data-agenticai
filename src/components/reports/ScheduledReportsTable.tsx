@@ -18,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ScheduledReport } from "@/lib/reports-data";
+import { ScheduledReport, getTemplateName } from "@/lib/reports-data";
 import { toast } from "@/hooks/use-toast";
 
 interface ScheduledReportsTableProps {
@@ -76,113 +76,113 @@ export function ScheduledReportsTable({ reports }: ScheduledReportsTableProps) {
         <Button variant="ghost" size="sm">Manage All</Button>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Report</TableHead>
-              <TableHead>Frequency</TableHead>
-              <TableHead>Next Run</TableHead>
-              <TableHead>Recipients</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {reports.map((report) => (
-              <TableRow key={report.id}>
-                <TableCell>
-                  <div>
-                    <p className="font-medium">{report.name}</p>
-                    <p className="text-xs text-muted-foreground">{report.templateName}</p>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline">
-                    {getFrequencyLabel(report.frequency)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <span className="text-sm">
-                    {format(new Date(report.nextRun), 'MMM d, yyyy')}
-                  </span>
-                  <br />
-                  <span className="text-xs text-muted-foreground">
-                    {format(new Date(report.nextRun), 'h:mm a')}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-1">
-                    <Users className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-sm">{report.recipients.length}</span>
-                    {report.slackChannel && (
-                      <Badge variant="secondary" className="ml-1 text-[10px]">
-                        Slack
-                      </Badge>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge 
-                    variant={report.status === 'active' ? 'default' : 'secondary'}
-                    className={report.status === 'active' 
-                      ? 'bg-green-500/10 text-green-500 hover:bg-green-500/20' 
-                      : ''
-                    }
-                  >
-                    {report.status === 'active' ? '● Active' : '⏸ Paused'}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      onClick={() => handleToggleStatus(report)}
-                    >
-                      {report.status === 'active' ? (
-                        <Pause className="w-4 h-4" />
-                      ) : (
-                        <Play className="w-4 h-4" />
-                      )}
-                    </Button>
-                    <Button 
-                      variant="ghost" 
-                      size="icon"
-                      onClick={() => handleRunNow(report)}
-                    >
-                      <Play className="w-4 h-4 text-primary" />
-                    </Button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreVertical className="w-4 h-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => handleEdit(report)}>
-                          <Pencil className="w-4 h-4 mr-2" />
-                          Edit Schedule
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleRunNow(report)}>
-                          <Play className="w-4 h-4 mr-2" />
-                          Run Now
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem 
-                          className="text-destructive"
-                          onClick={() => handleDelete(report)}
-                        >
-                          <Trash2 className="w-4 h-4 mr-2" />
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </TableCell>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Report</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Frequency</TableHead>
+                <TableHead>Next Run</TableHead>
+                <TableHead>Recipients</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {reports.map((report) => (
+                <TableRow key={report.id}>
+                  <TableCell>
+                    <p className="font-medium">{report.name}</p>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm text-muted-foreground">
+                      {getTemplateName(report.templateId)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {getFrequencyLabel(report.frequency)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm">
+                      {format(new Date(report.nextRun), 'MMM d, yyyy')}
+                    </span>
+                    <br />
+                    <span className="text-xs text-muted-foreground">
+                      {format(new Date(report.nextRun), 'h:mm a')}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      <Users className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-sm">{report.recipients.length}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge 
+                      variant={report.status === 'active' ? 'default' : 'secondary'}
+                      className={report.status === 'active' 
+                        ? 'bg-green-500/10 text-green-500 hover:bg-green-500/20' 
+                        : ''
+                      }
+                    >
+                      {report.status === 'active' ? '● Active' : '⏸ Paused'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => handleToggleStatus(report)}
+                      >
+                        {report.status === 'active' ? (
+                          <Pause className="w-4 h-4" />
+                        ) : (
+                          <Play className="w-4 h-4" />
+                        )}
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => handleRunNow(report)}
+                      >
+                        <Play className="w-4 h-4 text-primary" />
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreVertical className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleEdit(report)}>
+                            <Pencil className="w-4 h-4 mr-2" />
+                            Edit Schedule
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleRunNow(report)}>
+                            <Play className="w-4 h-4 mr-2" />
+                            Run Now
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem 
+                            className="text-destructive"
+                            onClick={() => handleDelete(report)}
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </CardContent>
     </Card>
   );
