@@ -1,17 +1,13 @@
+import { useState, useMemo } from "react";
 import { AppHeader } from "@/components/layout/AppHeader";
-import { MetricCard } from "@/components/dashboard/MetricCard";
+import { KPICard } from "@/components/dashboard/KPICard";
+import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
 import { CampaignTable } from "@/components/dashboard/CampaignTable";
 import { AlertsList } from "@/components/dashboard/AlertsList";
 import { PerformanceChart } from "@/components/dashboard/PerformanceChart";
-import { mockMetrics } from "@/lib/mock-data";
-import {
-  DollarSign,
-  MousePointerClick,
-  Target,
-  TrendingUp,
-  Users,
-  Calendar,
-} from "lucide-react";
+import { getCampaignData, type DateRange, type Platform } from "@/lib/campaign-data";
+import { DollarSign } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -22,82 +18,106 @@ function formatCurrency(value: number): string {
   }).format(value);
 }
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    notation: "compact",
-    compactDisplay: "short",
-  }).format(value);
-}
-
 export default function Dashboard() {
-  const budgetPercent = Math.round(
-    (mockMetrics.totalSpend / mockMetrics.totalBudget) * 100
-  );
-  const leadsChange = Math.round(
-    ((mockMetrics.leadsThisMonth - mockMetrics.leadsLastMonth) /
-      mockMetrics.leadsLastMonth) *
-      100
-  );
+  const [dateRange, setDateRange] = useState<DateRange>("7days");
+  const [platform, setPlatform] = useState<Platform>("all");
+  const { toast } = useToast();
+  
+  const data = useMemo(() => getCampaignData(dateRange, platform), [dateRange, platform]);
+  
+  const handleCardClick = (metric: string) => {
+    toast({
+      title: `${metric} Details`,
+      description: `Opening detailed breakdown for ${metric}...`,
+    });
+  };
+  
+  const getBudgetBadge = () => {
+    if (data.budgetUtilization < 80) return { text: "🟢 On Track", variant: "success" as const };
+    if (data.budgetUtilization <= 95) return { text: "🟡 Monitor", variant: "warning" as const };
+    return { text: "🔴 Critical", variant: "destructive" as const };
+  };
+  
+  const getCPLBadge = () => {
+    if (data.avgCPL <= data.targetCPL) return { text: "🟢 Below Target", variant: "success" as const };
+    return { text: "🟡 Above Target", variant: "warning" as const };
+  };
+  
+  const getROASBadge = () => {
+    if (data.roas >= 2.5) return { text: "🟢 Strong", variant: "success" as const };
+    if (data.roas >= 2.0) return { text: "🟡 Average", variant: "warning" as const };
+    return { text: "🔴 Weak", variant: "destructive" as const };
+  };
 
   return (
     <div className="flex flex-col min-h-screen">
       <AppHeader
-        title="Dashboard"
-        subtitle="Welcome back, Sarah. Here's your marketing performance."
+        title="Campaign Performance"
+        subtitle="Real-time overview across all platforms"
       />
 
       <div className="flex-1 p-6 space-y-6 overflow-auto">
-        {/* Top Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-4">
-          <MetricCard
+        {/* Filters */}
+        <DashboardFilters
+          dateRange={dateRange}
+          onDateRangeChange={setDateRange}
+          platform={platform}
+          onPlatformChange={setPlatform}
+        />
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <KPICard
             title="Total Spend"
-            value={formatCurrency(mockMetrics.totalSpend)}
-            change={-8.2}
-            changeLabel="vs last month"
-            trend="down"
-            icon={<DollarSign className="w-5 h-5" />}
+            value={data.totalSpend}
+            prefix="$"
+            subtitle={`of ${formatCurrency(data.totalBudget)} budget`}
+            change={data.periodChange.spend}
+            changeLabel="vs last period"
+            sparklineData={data.sparklineData.spend}
+            progress={{ value: data.budgetUtilization, showBar: true }}
+            badge={getBudgetBadge()}
+            onClick={() => handleCardClick("Total Spend")}
           />
-          <MetricCard
-            title="Conversions"
-            value={formatNumber(mockMetrics.totalConversions)}
-            change={12.5}
-            changeLabel="vs last month"
-            trend="up"
-            icon={<Target className="w-5 h-5" />}
+          
+          <KPICard
+            title="Total Leads"
+            value={data.totalLeads}
+            subtitle="across all campaigns"
+            change={data.periodChange.leads}
+            changeLabel="vs last period"
+            sparklineData={data.sparklineData.leads}
+            badge={{ text: "🟢 On Target", variant: "success" }}
+            onClick={() => handleCardClick("Total Leads")}
           />
-          <MetricCard
-            title="Avg. ROAS"
-            value={`${mockMetrics.avgROAS.toFixed(1)}x`}
-            change={5.3}
-            changeLabel="vs last month"
-            trend="up"
-            icon={<TrendingUp className="w-5 h-5" />}
+          
+          <KPICard
+            title="Average CPL"
+            value={data.avgCPL}
+            prefix="$"
+            subtitle={`target: $${data.targetCPL}`}
+            change={data.periodChange.cpl}
+            changeLabel="improvement"
+            sparklineData={data.sparklineData.cpl}
+            badge={getCPLBadge()}
+            onClick={() => handleCardClick("Average CPL")}
           />
-          <MetricCard
-            title="Avg. CTR"
-            value={`${mockMetrics.avgCTR.toFixed(2)}%`}
-            change={-2.1}
-            changeLabel="vs last month"
-            trend="down"
-            icon={<MousePointerClick className="w-5 h-5" />}
-          />
-          <MetricCard
-            title="New Leads"
-            value={mockMetrics.leadsThisMonth}
-            change={leadsChange}
-            changeLabel="vs last month"
-            trend={leadsChange > 0 ? "up" : "down"}
-            icon={<Users className="w-5 h-5" />}
-          />
-          <MetricCard
-            title="Posts This Week"
-            value={mockMetrics.postsScheduled}
-            icon={<Calendar className="w-5 h-5" />}
+          
+          <KPICard
+            title="ROAS"
+            value={data.roas}
+            suffix="x"
+            subtitle="return on ad spend"
+            change={data.periodChange.roas}
+            changeLabel="vs last period"
+            sparklineData={data.sparklineData.roas}
+            badge={getROASBadge()}
+            onClick={() => handleCardClick("ROAS")}
           />
         </div>
 
         {/* Budget Alert Banner */}
-        {budgetPercent >= 80 && (
+        {data.budgetUtilization >= 80 && (
           <div className="flex items-center justify-between p-4 rounded-xl bg-gradient-warning text-warning-foreground animate-fade-in">
             <div className="flex items-center gap-3">
               <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-warning-foreground/20">
@@ -105,11 +125,10 @@ export default function Dashboard() {
               </div>
               <div>
                 <p className="font-semibold">
-                  Budget Alert: {budgetPercent}% of monthly budget used
+                  Budget Alert: {data.budgetUtilization}% of budget used
                 </p>
                 <p className="text-sm opacity-90">
-                  {formatCurrency(mockMetrics.totalBudget - mockMetrics.totalSpend)}{" "}
-                  remaining until end of month
+                  {formatCurrency(data.totalBudget - data.totalSpend)} remaining
                 </p>
               </div>
             </div>
@@ -121,12 +140,9 @@ export default function Dashboard() {
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Performance Chart */}
           <div className="xl:col-span-2">
             <PerformanceChart />
           </div>
-
-          {/* Alerts */}
           <div className="xl:col-span-1">
             <AlertsList />
           </div>
