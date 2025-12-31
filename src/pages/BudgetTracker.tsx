@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect } from "react";
-import { AppHeader } from "@/components/layout/AppHeader";
 import { BudgetSummaryCards } from "@/components/budget/BudgetSummaryCards";
 import { BurnDownChart } from "@/components/budget/BurnDownChart";
 import { BudgetAlerts } from "@/components/budget/BudgetAlerts";
@@ -137,13 +136,12 @@ export default function BudgetTracker() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <AppHeader
-        title="Budget Tracker"
-        subtitle="Monitor spend across all campaigns with proactive alerts"
-      />
-
-      <div className="flex-1 p-6 space-y-6 overflow-auto">
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Budget Tracker</h1>
+        <p className="text-muted-foreground">Monitor spend across all campaigns with proactive alerts</p>
+      </div>
         {/* Summary Cards */}
         <BudgetSummaryCards data={mockBudgetSummary} />
         
@@ -240,7 +238,6 @@ export default function BudgetTracker() {
             )}
           </CardContent>
         </Card>
-      </div>
       
       {/* Increase Budget Modal */}
       <IncreaseBudgetModal
