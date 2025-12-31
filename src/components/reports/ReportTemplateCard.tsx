@@ -9,6 +9,7 @@ import {
   Settings,
   Eye,
   Zap,
+  Clock,
   LucideIcon
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,6 +25,20 @@ const iconMap: Record<string, LucideIcon> = {
   Target,
   DollarSign,
   Users,
+};
+
+const formatLabels: Record<string, string> = {
+  pdf: 'PDF',
+  pptx: 'PowerPoint',
+  xlsx: 'Excel',
+  email: 'Email',
+};
+
+const frequencyLabels: Record<string, string> = {
+  daily: 'Daily',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+  'on-demand': 'On-demand',
 };
 
 interface ReportTemplateCardProps {
@@ -53,7 +68,7 @@ export function ReportTemplateCard({
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-semibold text-foreground">{template.name}</h3>
               <Badge variant="secondary" className="shrink-0 text-xs">
-                {template.pages}
+                {template.estimatedPages} {template.estimatedPages === 1 ? 'page' : 'pages'}
               </Badge>
             </div>
             
@@ -81,11 +96,15 @@ export function ReportTemplateCard({
 
             <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
               <span>
-                <strong>Delivery:</strong> {template.formats.join(', ')}
+                <strong>Format:</strong> {formatLabels[template.defaultFormat]}
+              </span>
+              <span className="flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                ~{template.estimatedGenerationTime}s
               </span>
             </div>
             <div className="text-xs text-muted-foreground mt-1">
-              <strong>Frequency:</strong> {template.frequency}
+              <strong>Frequency:</strong> {frequencyLabels[template.defaultFrequency]}
             </div>
           </div>
         </div>

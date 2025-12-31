@@ -60,7 +60,7 @@ export function GenerateReportModal({
     'Competitive Analysis': false,
   });
   
-  const [reportFormat, setReportFormat] = useState<'PDF' | 'PPTX' | 'HTML'>('PDF');
+  const [reportFormat, setReportFormat] = useState<'pdf' | 'pptx' | 'xlsx' | 'email'>('pdf');
   
   const [delivery, setDelivery] = useState({
     download: true,
@@ -193,20 +193,24 @@ export function GenerateReportModal({
               <Label>Format</Label>
               <RadioGroup
                 value={reportFormat}
-                onValueChange={(v) => setReportFormat(v as 'PDF' | 'PPTX' | 'HTML')}
-                className="flex gap-4"
+                onValueChange={(v) => setReportFormat(v as 'pdf' | 'pptx' | 'xlsx' | 'email')}
+                className="flex flex-wrap gap-4"
               >
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="PDF" id="pdf" />
+                  <RadioGroupItem value="pdf" id="pdf" />
                   <Label htmlFor="pdf" className="font-normal">PDF</Label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="PPTX" id="pptx" />
+                  <RadioGroupItem value="pptx" id="pptx" />
                   <Label htmlFor="pptx" className="font-normal">PowerPoint</Label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="HTML" id="html" />
-                  <Label htmlFor="html" className="font-normal">Email</Label>
+                  <RadioGroupItem value="xlsx" id="xlsx" />
+                  <Label htmlFor="xlsx" className="font-normal">Excel</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="email" id="email" />
+                  <Label htmlFor="email" className="font-normal">Email</Label>
                 </div>
               </RadioGroup>
             </div>
@@ -310,7 +314,7 @@ export function GenerateReportModal({
               </Button>
               <Button variant="outline" className="w-full">
                 <Download className="w-4 h-4 mr-2" />
-                Download {reportFormat}
+                Download {reportFormat.toUpperCase()}
               </Button>
               {delivery.email && (
                 <Button variant="outline" className="w-full">
