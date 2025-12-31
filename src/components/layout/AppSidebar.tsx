@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  Activity,
   LogOut,
   Building2,
   ChevronsUpDown,
@@ -30,6 +31,7 @@ import { mockUser, mockMetrics } from "@/lib/mock-data";
 
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Campaigns", href: "/campaigns", icon: Activity },
   { name: "Budget Tracker", href: "/budget", icon: DollarSign },
   { name: "Leads", href: "/leads", icon: Users, badge: "12" },
   { name: "Social Calendar", href: "/social-calendar", icon: Calendar },
