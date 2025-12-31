@@ -11,6 +11,8 @@ import { AlertFilters } from "@/components/alerts/AlertFilters";
 import { AlertCard } from "@/components/alerts/AlertCard";
 import { AlertRulesSection } from "@/components/alerts/AlertRulesSection";
 import { CreateRuleModal } from "@/components/alerts/CreateRuleModal";
+import { MetricCardsGridSkeleton, AlertListSkeleton, SettingsSectionSkeleton } from "@/components/ui/loading-skeletons";
+import { NoAlertsEmptyState } from "@/components/ui/empty-states";
 import { mockAlertsData, mockAlertRules, getAlertStats, Alert, AlertRule } from "@/lib/alerts-data";
 
 export default function Alerts() {

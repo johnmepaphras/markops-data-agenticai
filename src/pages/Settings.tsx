@@ -1,204 +1,198 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Menu } from "lucide-react";
+import { toast } from "sonner";
+
+import { SettingsNav } from "@/components/settings/SettingsNav";
+import { ProfileSettings } from "@/components/settings/ProfileSettings";
+import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
+import { NotificationSettings } from "@/components/settings/NotificationSettings";
+import { IntegrationsSettings } from "@/components/settings/IntegrationsSettings";
+import { TeamSettings } from "@/components/settings/TeamSettings";
+import { WorkspaceSettings } from "@/components/settings/WorkspaceSettings";
+import { SecuritySettings } from "@/components/settings/SecuritySettings";
+import { BillingSettings } from "@/components/settings/BillingSettings";
+import { AdvancedSettings } from "@/components/settings/AdvancedSettings";
+
 import {
-  Settings,
-  User,
-  Bell,
-  Shield,
-  Palette,
-  Building2,
-  CreditCard,
-  Link2,
-  Save,
-} from "lucide-react";
-import { mockUser } from "@/lib/mock-data";
+  mockUserProfile,
+  mockAppPreferences,
+  mockNotificationPreferences,
+  mockIntegrations,
+  mockTeamMembers,
+  mockSessions,
+  mockLoginHistory,
+  UserProfile,
+  AppPreferences,
+  NotificationPreferences,
+  Integration,
+  TeamMember,
+} from "@/lib/settings-data";
 
 export default function SettingsPage() {
+  const [activeSection, setActiveSection] = useState("profile");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  
+  // State for all settings
+  const [profile, setProfile] = useState<UserProfile>(mockUserProfile);
+  const [preferences, setPreferences] = useState<AppPreferences>(mockAppPreferences);
+  const [notifications, setNotifications] = useState<NotificationPreferences>(mockNotificationPreferences);
+  const [integrations, setIntegrations] = useState<Integration[]>(mockIntegrations);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(mockTeamMembers);
+  const [workspace, setWorkspace] = useState({
+    name: "Acme Marketing",
+    type: "in-house",
+    primaryColor: "#2D9CDB",
+    website: "https://acme.com",
+  });
+
+  const handleSectionChange = (section: string) => {
+    setActiveSection(section);
+    setMobileNavOpen(false);
+  };
+
+  // Integration handlers
+  const handleConnect = (id: string) => {
+    setIntegrations((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, status: "connected" as const, lastSync: "Just now" } : i))
+    );
+    toast.success("Integration connected");
+  };
+
+  const handleDisconnect = (id: string) => {
+    setIntegrations((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, status: "disconnected" as const, account: undefined, lastSync: undefined } : i))
+    );
+    toast.success("Integration disconnected");
+  };
+
+  const handleReconnect = (id: string) => {
+    toast.success("Reconnecting...");
+    setTimeout(() => {
+      setIntegrations((prev) =>
+        prev.map((i) => (i.id === id ? { ...i, lastSync: "Just now" } : i))
+      );
+      toast.success("Integration reconnected");
+    }, 1500);
+  };
+
+  // Team handlers
+  const handleInvite = (email: string, role: string) => {
+    const newMember: TeamMember = {
+      id: `user-${Date.now()}`,
+      name: email.split("@")[0],
+      email,
+      role: role as TeamMember["role"],
+      lastActive: "Pending invite",
+      campaigns: [],
+    };
+    setTeamMembers((prev) => [...prev, newMember]);
+  };
+
+  const handleRemoveMember = (id: string) => {
+    setTeamMembers((prev) => prev.filter((m) => m.id !== id));
+    toast.success("Team member removed");
+  };
+
+  const handleChangeRole = (id: string, role: string) => {
+    setTeamMembers((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, role: role as TeamMember["role"] } : m))
+    );
+    toast.success("Role updated");
+  };
+
+  // Security handlers
+  const handleRevokeSession = (id: string) => {
+    toast.success("Session revoked");
+  };
+
+  const handleChangePassword = () => {
+    toast.success("Password changed");
+  };
+
+  const renderContent = () => {
+    switch (activeSection) {
+      case "profile":
+        return <ProfileSettings profile={profile} onSave={setProfile} />;
+      case "appearance":
+        return <AppearanceSettings preferences={preferences} onSave={setPreferences} />;
+      case "notifications":
+        return <NotificationSettings preferences={notifications} onSave={setNotifications} />;
+      case "integrations":
+        return (
+          <IntegrationsSettings
+            integrations={integrations}
+            onConnect={handleConnect}
+            onDisconnect={handleDisconnect}
+            onReconnect={handleReconnect}
+          />
+        );
+      case "team":
+        return (
+          <TeamSettings
+            members={teamMembers}
+            onInvite={handleInvite}
+            onRemove={handleRemoveMember}
+            onChangeRole={handleChangeRole}
+          />
+        );
+      case "workspace":
+        return <WorkspaceSettings workspace={workspace} onSave={setWorkspace} />;
+      case "security":
+        return (
+          <SecuritySettings
+            sessions={mockSessions}
+            loginHistory={mockLoginHistory}
+            onRevokeSession={handleRevokeSession}
+            onChangePassword={handleChangePassword}
+          />
+        );
+      case "billing":
+        return <BillingSettings />;
+      case "advanced":
+        return <AdvancedSettings />;
+      default:
+        return <ProfileSettings profile={profile} onSave={setProfile} />;
+    }
+  };
+
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6">
       {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Settings</h1>
-        <p className="text-muted-foreground">Manage your account and preferences</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Settings</h1>
+          <p className="text-muted-foreground">Manage your account and preferences</p>
+        </div>
+        
+        {/* Mobile Nav Toggle */}
+        <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="icon" className="lg:hidden">
+              <Menu className="w-5 h-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-64 p-0">
+            <div className="p-4 border-b">
+              <h2 className="font-semibold">Settings</h2>
+            </div>
+            <SettingsNav activeSection={activeSection} onSectionChange={handleSectionChange} />
+          </SheetContent>
+        </Sheet>
       </div>
 
-      {/* Profile Settings */}
-      <Card variant="glass">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <User className="w-5 h-5 text-primary" />
-            Profile
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center gap-6">
-            <div className="flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground text-2xl font-bold">
-              {mockUser.avatar}
-            </div>
-            <div>
-              <Button variant="outline" size="sm">Change Photo</Button>
-              <p className="text-xs text-muted-foreground mt-2">JPG, PNG or GIF. Max 2MB.</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Full Name</label>
-              <Input defaultValue={mockUser.name} />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Email</label>
-              <Input defaultValue={mockUser.email} type="email" />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Role</label>
-              <Input defaultValue={mockUser.role} disabled />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Company</label>
-              <Input defaultValue={mockUser.company} disabled />
-            </div>
-          </div>
-          <Button>
-            <Save className="w-4 h-4 mr-2" />
-            Save Changes
-          </Button>
-        </CardContent>
-      </Card>
+      {/* Settings Layout */}
+      <div className="flex gap-6">
+        {/* Desktop Sidebar */}
+        <Card className="hidden lg:block w-64 shrink-0 h-fit">
+          <SettingsNav activeSection={activeSection} onSectionChange={handleSectionChange} />
+        </Card>
 
-      {/* Notification Settings */}
-      <Card variant="glass">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-primary" />
-            Notifications
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div>
-              <p className="font-medium text-foreground">Budget Alerts</p>
-              <p className="text-sm text-muted-foreground">Get notified at 80%, 90%, and 100% spend thresholds</p>
-            </div>
-            <Switch defaultChecked />
-          </div>
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div>
-              <p className="font-medium text-foreground">Performance Alerts</p>
-              <p className="text-sm text-muted-foreground">Notifications for significant metric changes</p>
-            </div>
-            <Switch defaultChecked />
-          </div>
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div>
-              <p className="font-medium text-foreground">New Lead Notifications</p>
-              <p className="text-sm text-muted-foreground">Get notified when new hot leads arrive</p>
-            </div>
-            <Switch defaultChecked />
-          </div>
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div>
-              <p className="font-medium text-foreground">Weekly Summary Email</p>
-              <p className="text-sm text-muted-foreground">Receive weekly performance digest</p>
-            </div>
-            <Switch defaultChecked />
-          </div>
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <p className="font-medium text-foreground">Social Post Reminders</p>
-              <p className="text-sm text-muted-foreground">Reminders for scheduled social media posts</p>
-            </div>
-            <Switch />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Connected Platforms */}
-      <Card variant="glass">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Link2 className="w-5 h-5 text-primary" />
-            Connected Platforms
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div className="flex items-center gap-3">
-              <Badge variant="meta" className="px-3 py-1">Meta</Badge>
-              <div>
-                <p className="font-medium text-foreground">Meta Ads</p>
-                <p className="text-sm text-muted-foreground">Connected as TechCorp Inc.</p>
-              </div>
-            </div>
-            <Badge variant="success">Connected</Badge>
-          </div>
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div className="flex items-center gap-3">
-              <Badge variant="google" className="px-3 py-1">Google</Badge>
-              <div>
-                <p className="font-medium text-foreground">Google Ads</p>
-                <p className="text-sm text-muted-foreground">Connected as TechCorp Inc.</p>
-              </div>
-            </div>
-            <Badge variant="success">Connected</Badge>
-          </div>
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div className="flex items-center gap-3">
-              <Badge variant="linkedin" className="px-3 py-1">LinkedIn</Badge>
-              <div>
-                <p className="font-medium text-foreground">LinkedIn Ads</p>
-                <p className="text-sm text-muted-foreground">Connected as TechCorp Inc.</p>
-              </div>
-            </div>
-            <Badge variant="success">Connected</Badge>
-          </div>
-          <div className="flex items-center justify-between py-3">
-            <div className="flex items-center gap-3">
-              <Badge variant="secondary" className="px-3 py-1">TikTok</Badge>
-              <div>
-                <p className="font-medium text-foreground">TikTok Ads</p>
-                <p className="text-sm text-muted-foreground">Not connected</p>
-              </div>
-            </div>
-            <Button variant="outline" size="sm">Connect</Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Security */}
-      <Card variant="glass">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-primary" />
-            Security
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div>
-              <p className="font-medium text-foreground">Password</p>
-              <p className="text-sm text-muted-foreground">Last changed 30 days ago</p>
-            </div>
-            <Button variant="outline" size="sm">Change Password</Button>
-          </div>
-          <div className="flex items-center justify-between py-3 border-b border-border">
-            <div>
-              <p className="font-medium text-foreground">Two-Factor Authentication</p>
-              <p className="text-sm text-muted-foreground">Add an extra layer of security</p>
-            </div>
-            <Button variant="outline" size="sm">Enable 2FA</Button>
-          </div>
-          <div className="flex items-center justify-between py-3">
-            <div>
-              <p className="font-medium text-foreground">Active Sessions</p>
-              <p className="text-sm text-muted-foreground">Manage devices where you're logged in</p>
-            </div>
-            <Button variant="outline" size="sm">View Sessions</Button>
-          </div>
-        </CardContent>
-      </Card>
+        {/* Main Content */}
+        <div className="flex-1 min-w-0">{renderContent()}</div>
+      </div>
     </div>
   );
 }
