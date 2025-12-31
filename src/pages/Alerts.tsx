@@ -1,70 +1,144 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import {
-  Bell,
-  Search,
-  Filter,
-  CheckCircle2,
-  AlertTriangle,
-  TrendingUp,
-  Users,
-  DollarSign,
-  Clock,
-  Check,
-  X,
-} from "lucide-react";
-import { mockAlerts } from "@/lib/mock-data";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Bell, Check, Settings, History, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
+
+import { AlertStatCards } from "@/components/alerts/AlertStatCards";
+import { AlertFilters } from "@/components/alerts/AlertFilters";
+import { AlertCard } from "@/components/alerts/AlertCard";
+import { AlertRulesSection } from "@/components/alerts/AlertRulesSection";
+import { CreateRuleModal } from "@/components/alerts/CreateRuleModal";
+import { mockAlertsData, mockAlertRules, getAlertStats, Alert, AlertRule } from "@/lib/alerts-data";
 
 export default function Alerts() {
+  const [alerts, setAlerts] = useState<Alert[]>(mockAlertsData);
+  const [rules, setRules] = useState<AlertRule[]>(mockAlertRules);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread" | "critical">("all");
+  const [severityFilter, setSeverityFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("all");
+  const [activeTab, setActiveTab] = useState("active");
+  const [createRuleOpen, setCreateRuleOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState<AlertRule | null>(null);
 
-  const filteredAlerts = mockAlerts.filter((alert) => {
+  // Calculate stats
+  const stats = getAlertStats(alerts);
+
+  // Filter alerts
+  const filteredAlerts = alerts.filter((alert) => {
     const matchesSearch =
       alert.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      alert.message.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter =
-      filter === "all" ||
-      (filter === "unread" && !alert.read) ||
-      (filter === "critical" && alert.type === "critical");
-    return matchesSearch && matchesFilter;
+      alert.description.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSeverity = severityFilter === "all" || alert.severity === severityFilter;
+    const matchesCategory = categoryFilter === "all" || alert.category === categoryFilter;
+    const matchesStatus = statusFilter === "all" || alert.status === statusFilter;
+    
+    // Date filter
+    let matchesDate = true;
+    if (dateFilter !== "all") {
+      const alertDate = new Date(alert.createdAt);
+      const now = new Date();
+      if (dateFilter === "today") {
+        matchesDate = alertDate.toDateString() === now.toDateString();
+      } else if (dateFilter === "week") {
+        const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        matchesDate = alertDate >= weekAgo;
+      } else if (dateFilter === "month") {
+        const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        matchesDate = alertDate >= monthAgo;
+      }
+    }
+
+    return matchesSearch && matchesSeverity && matchesCategory && matchesStatus && matchesDate;
   });
 
-  const getAlertIcon = (type: string) => {
-    switch (type) {
-      case "critical": return <AlertTriangle className="w-5 h-5 text-destructive" />;
-      case "warning": return <Clock className="w-5 h-5 text-warning" />;
-      case "info": return <TrendingUp className="w-5 h-5 text-info" />;
-      default: return <Bell className="w-5 h-5 text-muted-foreground" />;
+  // Separate active and history alerts
+  const activeAlerts = filteredAlerts.filter((a) => a.status === "open" || a.status === "acknowledged");
+  const historyAlerts = filteredAlerts.filter((a) => a.status === "resolved" || a.status === "dismissed");
+
+  // Alert actions
+  const handleAcknowledge = (id: string) => {
+    setAlerts((prev) =>
+      prev.map((a) =>
+        a.id === id
+          ? { ...a, status: "acknowledged" as const, acknowledgedAt: new Date().toISOString() }
+          : a
+      )
+    );
+    toast.success("Alert acknowledged");
+  };
+
+  const handleDismiss = (id: string) => {
+    setAlerts((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, status: "dismissed" as const } : a))
+    );
+    toast.success("Alert dismissed");
+  };
+
+  const handleSnooze = (id: string, hours: number) => {
+    toast.success(`Alert snoozed for ${hours} hour${hours > 1 ? "s" : ""}`);
+  };
+
+  const handleMarkAllRead = () => {
+    setAlerts((prev) =>
+      prev.map((a) =>
+        a.status === "open"
+          ? { ...a, status: "acknowledged" as const, acknowledgedAt: new Date().toISOString() }
+          : a
+      )
+    );
+    toast.success("All alerts marked as read");
+  };
+
+  const handleExport = () => {
+    toast.success("Alerts exported to CSV");
+  };
+
+  // Rule actions
+  const handleToggleRule = (id: string, enabled: boolean) => {
+    setRules((prev) => prev.map((r) => (r.id === id ? { ...r, enabled } : r)));
+    toast.success(`Rule ${enabled ? "enabled" : "disabled"}`);
+  };
+
+  const handleEditRule = (rule: AlertRule) => {
+    setEditingRule(rule);
+    setCreateRuleOpen(true);
+  };
+
+  const handleDeleteRule = (id: string) => {
+    setRules((prev) => prev.filter((r) => r.id !== id));
+    toast.success("Rule deleted");
+  };
+
+  const handleTestRule = (id: string) => {
+    toast.success("Test alert sent!");
+  };
+
+  const handleCreateRule = (ruleData: Omit<AlertRule, "id">) => {
+    if (editingRule) {
+      setRules((prev) =>
+        prev.map((r) => (r.id === editingRule.id ? { ...r, ...ruleData } : r))
+      );
+      toast.success("Rule updated");
+    } else {
+      const newRule: AlertRule = {
+        ...ruleData,
+        id: `rule-${Date.now()}`,
+      };
+      setRules((prev) => [...prev, newRule]);
+      toast.success("Rule created");
     }
+    setEditingRule(null);
   };
 
-  const getAlertBadge = (type: string) => {
-    switch (type) {
-      case "critical": return <Badge variant="critical">Critical</Badge>;
-      case "warning": return <Badge variant="warning">Warning</Badge>;
-      case "info": return <Badge variant="info">Info</Badge>;
-      default: return <Badge variant="secondary">{type}</Badge>;
-    }
+  const openCreateRule = () => {
+    setEditingRule(null);
+    setCreateRuleOpen(true);
   };
-
-  const formatTime = (date: Date) => {
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 60) return `${diffMins} minutes ago`;
-    if (diffHours < 24) return `${diffHours} hours ago`;
-    return `${diffDays} days ago`;
-  };
-
-  const unreadCount = mockAlerts.filter((a) => !a.read).length;
-  const criticalCount = mockAlerts.filter((a) => a.type === "critical").length;
 
   return (
     <div className="space-y-6">
@@ -72,168 +146,154 @@ export default function Alerts() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Alert Center</h1>
-          <p className="text-muted-foreground">Manage proactive notifications and alerts</p>
+          <p className="text-muted-foreground">
+            Manage proactive notifications and configure alert rules
+          </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleMarkAllRead}>
             <Check className="w-4 h-4 mr-2" />
             Mark All Read
           </Button>
           <Button variant="outline" size="sm">
-            <Bell className="w-4 h-4 mr-2" />
-            Settings
+            <Settings className="w-4 h-4 mr-2" />
+            Preferences
           </Button>
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card variant="metric">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Bell className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{mockAlerts.length}</p>
-                <p className="text-xs text-muted-foreground">Total Alerts</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card variant="metric">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-info/10">
-                <Clock className="w-5 h-5 text-info" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{unreadCount}</p>
-                <p className="text-xs text-muted-foreground">Unread</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card variant="metric">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-destructive/10">
-                <AlertTriangle className="w-5 h-5 text-destructive" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{criticalCount}</p>
-                <p className="text-xs text-muted-foreground">Critical</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card variant="metric">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-success/10">
-                <CheckCircle2 className="w-5 h-5 text-success" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{mockAlerts.length - unreadCount}</p>
-                <p className="text-xs text-muted-foreground">Resolved</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Stats Cards */}
+      <AlertStatCards stats={stats} />
 
-      {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search alerts..."
-            className="pl-10"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+      {/* Main Content Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="mb-4">
+          <TabsTrigger value="active" className="flex items-center gap-2">
+            <Bell className="w-4 h-4" />
+            Active Alerts
+            {stats.critical + stats.warning > 0 && (
+              <Badge variant="critical" className="ml-1 h-5">
+                {stats.critical + stats.warning}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="history" className="flex items-center gap-2">
+            <History className="w-4 h-4" />
+            History
+          </TabsTrigger>
+          <TabsTrigger value="rules" className="flex items-center gap-2">
+            <Settings className="w-4 h-4" />
+            Rules
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Active Alerts */}
+        <TabsContent value="active" className="space-y-4">
+          <AlertFilters
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            severityFilter={severityFilter}
+            onSeverityChange={setSeverityFilter}
+            categoryFilter={categoryFilter}
+            onCategoryChange={setCategoryFilter}
+            statusFilter={statusFilter}
+            onStatusChange={setStatusFilter}
+            dateFilter={dateFilter}
+            onDateChange={setDateFilter}
+            onExport={handleExport}
           />
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant={filter === "all" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setFilter("all")}
-          >
-            All
-          </Button>
-          <Button
-            variant={filter === "unread" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setFilter("unread")}
-          >
-            Unread
-          </Button>
-          <Button
-            variant={filter === "critical" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setFilter("critical")}
-          >
-            Critical
-          </Button>
-        </div>
-      </div>
 
-      {/* Alerts List */}
-      <Card variant="glass">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-primary" />
-            All Alerts
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
           <div className="space-y-3">
-            {filteredAlerts.map((alert) => (
-              <div
-                key={alert.id}
-                className={`flex items-start gap-4 p-4 rounded-lg border transition-colors ${
-                  !alert.read
-                    ? "border-primary/30 bg-primary/5"
-                    : "border-border bg-card/50"
-                } hover:bg-card`}
-              >
-                <div className="shrink-0 mt-0.5">
-                  {getAlertIcon(alert.type)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    {getAlertBadge(alert.type)}
-                    {alert.platform && <Badge variant={alert.platform}>{alert.platform}</Badge>}
-                    {!alert.read && (
-                      <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                    )}
-                  </div>
-                  <h3 className="font-medium text-foreground">{alert.title}</h3>
-                  <p className="text-sm text-muted-foreground mt-1">{alert.message}</p>
-                  <div className="flex items-center gap-4 mt-3">
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(alert.timestamp)}
-                    </span>
-                    {alert.campaign && (
-                      <span className="text-xs text-muted-foreground">
-                        Campaign: {alert.campaign}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button variant="outline" size="sm">
-                    {alert.action}
-                  </Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
+            {activeAlerts.length > 0 ? (
+              activeAlerts.map((alert) => (
+                <AlertCard
+                  key={alert.id}
+                  alert={alert}
+                  onAcknowledge={handleAcknowledge}
+                  onDismiss={handleDismiss}
+                  onSnooze={handleSnooze}
+                />
+              ))
+            ) : (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <AlertTriangle className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                  <h3 className="text-lg font-medium text-foreground mb-1">No alerts found</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {searchQuery || severityFilter !== "all" || categoryFilter !== "all"
+                      ? "Try adjusting your filters"
+                      : "You're all caught up!"}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
           </div>
-        </CardContent>
-      </Card>
+        </TabsContent>
+
+        {/* History */}
+        <TabsContent value="history" className="space-y-4">
+          <AlertFilters
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            severityFilter={severityFilter}
+            onSeverityChange={setSeverityFilter}
+            categoryFilter={categoryFilter}
+            onCategoryChange={setCategoryFilter}
+            statusFilter={statusFilter}
+            onStatusChange={setStatusFilter}
+            dateFilter={dateFilter}
+            onDateChange={setDateFilter}
+            onExport={handleExport}
+          />
+
+          <div className="space-y-3">
+            {historyAlerts.length > 0 ? (
+              historyAlerts.map((alert) => (
+                <AlertCard
+                  key={alert.id}
+                  alert={alert}
+                  onAcknowledge={handleAcknowledge}
+                  onDismiss={handleDismiss}
+                  onSnooze={handleSnooze}
+                />
+              ))
+            ) : (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <History className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                  <h3 className="text-lg font-medium text-foreground mb-1">No history yet</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Resolved and dismissed alerts will appear here
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* Rules */}
+        <TabsContent value="rules">
+          <AlertRulesSection
+            rules={rules}
+            onToggleRule={handleToggleRule}
+            onEditRule={handleEditRule}
+            onDeleteRule={handleDeleteRule}
+            onTestRule={handleTestRule}
+            onCreateRule={openCreateRule}
+          />
+        </TabsContent>
+      </Tabs>
+
+      {/* Create/Edit Rule Modal */}
+      <CreateRuleModal
+        open={createRuleOpen}
+        onOpenChange={(open) => {
+          setCreateRuleOpen(open);
+          if (!open) setEditingRule(null);
+        }}
+        onCreateRule={handleCreateRule}
+        editingRule={editingRule}
+      />
     </div>
   );
 }
