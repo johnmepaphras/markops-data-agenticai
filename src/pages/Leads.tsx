@@ -1,6 +1,9 @@
 import { useState, useMemo, useCallback } from "react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { KanbanBoard } from "@/components/leads/KanbanBoard";
+import { LeadsTable } from "@/components/leads/LeadsTable";
+import { TableToolbar } from "@/components/leads/TableToolbar";
+import { SavedViewSelector } from "@/components/leads/SavedViewSelector";
 import { FiltersSidebar } from "@/components/leads/FiltersSidebar";
 import { LeadModals } from "@/components/leads/LeadModals";
 import { BulkActionsBar } from "@/components/leads/BulkActionsBar";
@@ -37,6 +40,12 @@ import {
   type LeadStage,
   type LeadFilters,
 } from "@/lib/leads-data";
+import {
+  DEFAULT_CONFIG,
+  DEFAULT_SAVED_VIEWS,
+  type TableConfig,
+  type SavedView,
+} from "@/lib/table-config";
 
 const teamMembers = ["Sarah Chen", "Mike Johnson", "Emily Davis", "Alex Thompson", "Jordan Lee"];
 
@@ -60,6 +69,11 @@ export default function Leads() {
     lead: Lead | null;
     type: "call" | "email" | "view" | null;
   }>({ lead: null, type: null });
+
+  // Table state
+  const [tableConfig, setTableConfig] = useState<TableConfig>(DEFAULT_CONFIG);
+  const [savedViews, setSavedViews] = useState<SavedView[]>(DEFAULT_SAVED_VIEWS);
+  const [currentViewId, setCurrentViewId] = useState("all-leads");
 
   // Filter leads based on search and filters
   const filteredLeads = useMemo(() => {
@@ -139,6 +153,14 @@ export default function Leads() {
     });
   }, []);
 
+  const handleSelectAll = useCallback((ids: string[]) => {
+    if (ids.length === 0) {
+      setSelectedLeads(new Set());
+    } else {
+      setSelectedLeads(new Set(ids));
+    }
+  }, []);
+
   const handleClearSelection = useCallback(() => {
     setSelectedLeads(new Set());
   }, []);
@@ -215,10 +237,98 @@ export default function Leads() {
   }, [selectedLeads, toast, handleClearSelection]);
 
   const handleModalAction = useCallback(
-    (lead: Lead, type: string, data?: unknown) => {
+    (lead: Lead, type: string) => {
       toast({
         title: type === "call" ? "Call Logged" : type === "email" ? "Email Sent" : "Action Completed",
         description: `Action for ${lead.name} completed successfully`,
+      });
+    },
+    [toast]
+  );
+
+  const handleChangeStage = useCallback(
+    (lead: Lead, stage: LeadStage) => {
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === lead.id
+            ? { ...l, stage, movedToStageAt: new Date().toISOString(), timeInStage: "Just now" }
+            : l
+        )
+      );
+      toast({
+        title: "Stage Updated",
+        description: `${lead.name} moved to ${stage}`,
+      });
+    },
+    [toast]
+  );
+
+  const handleAssignLead = useCallback(
+    (lead: Lead, assignee: string) => {
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === lead.id ? { ...l, assignedTo: assignee || null } : l
+        )
+      );
+      toast({
+        title: "Lead Reassigned",
+        description: `${lead.name} assigned to ${assignee || "no one"}`,
+      });
+    },
+    [toast]
+  );
+
+  const handleDeleteLead = useCallback(
+    (lead: Lead) => {
+      setLeads((prev) => prev.filter((l) => l.id !== lead.id));
+      toast({
+        title: "Lead Deleted",
+        description: `${lead.name} has been deleted`,
+      });
+    },
+    [toast]
+  );
+
+  const handleExport = useCallback(
+    (type: string) => {
+      toast({
+        title: "Export Started",
+        description: `Exporting leads as ${type}...`,
+      });
+    },
+    [toast]
+  );
+
+  const handleViewChange = useCallback((savedView: SavedView) => {
+    setCurrentViewId(savedView.id);
+    setTableConfig(savedView.config);
+  }, []);
+
+  const handleSaveView = useCallback(
+    (name: string, config: TableConfig) => {
+      const newView: SavedView = {
+        id: `view-${Date.now()}`,
+        name,
+        config,
+      };
+      setSavedViews((prev) => [...prev, newView]);
+      setCurrentViewId(newView.id);
+      toast({
+        title: "View Saved",
+        description: `"${name}" has been saved`,
+      });
+    },
+    [toast]
+  );
+
+  const handleDeleteView = useCallback(
+    (id: string) => {
+      setSavedViews((prev) => prev.filter((v) => v.id !== id));
+      setCurrentViewId("all-leads");
+      setTableConfig(DEFAULT_CONFIG);
+      toast({
+        title: "View Deleted",
+        description: "The view has been deleted",
       });
     },
     [toast]
@@ -234,7 +344,7 @@ export default function Leads() {
       <div className="flex-1 p-6 space-y-6 overflow-hidden">
         {/* Page Actions */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             {/* View Toggle */}
             <div className="flex items-center rounded-lg border border-border p-1">
               <Button
@@ -256,6 +366,18 @@ export default function Leads() {
                 Table
               </Button>
             </div>
+
+            {/* Saved Views (Table only) */}
+            {view === "table" && (
+              <SavedViewSelector
+                views={savedViews}
+                currentViewId={currentViewId}
+                currentConfig={tableConfig}
+                onViewChange={handleViewChange}
+                onSaveView={handleSaveView}
+                onDeleteView={handleDeleteView}
+              />
+            )}
 
             {/* Filters Button */}
             <Button variant="outline" onClick={() => setShowFilters(true)}>
@@ -284,26 +406,39 @@ export default function Leads() {
               />
             </div>
 
-            {/* Import */}
-            <Button variant="outline">
-              <Upload className="w-4 h-4 mr-2" />
-              Import
-            </Button>
+            {/* Table Toolbar (Table only) */}
+            {view === "table" && (
+              <TableToolbar
+                config={tableConfig}
+                onConfigChange={setTableConfig}
+                selectedCount={selectedLeads.size}
+                totalCount={filteredLeads.length}
+                onExport={handleExport}
+              />
+            )}
 
-            {/* Export */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            {/* Import (Kanban only) */}
+            {view === "kanban" && (
+              <>
                 <Button variant="outline">
-                  <Download className="w-4 h-4 mr-2" />
-                  Export
-                  <ChevronDown className="w-4 h-4 ml-2" />
+                  <Upload className="w-4 h-4 mr-2" />
+                  Import
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem>Export as CSV</DropdownMenuItem>
-                <DropdownMenuItem>Export as Excel</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      <Download className="w-4 h-4 mr-2" />
+                      Export
+                      <ChevronDown className="w-4 h-4 ml-2" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem>Export as CSV</DropdownMenuItem>
+                    <DropdownMenuItem>Export as Excel</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
 
             {/* Add Lead */}
             <Button>
@@ -390,11 +525,8 @@ export default function Leads() {
             <KanbanBoard
               leads={filteredLeads}
               onLeadsChange={(newLeads) => {
-                // Merge changes back to full leads list
                 const leadMap = new Map(newLeads.map((l) => [l.id, l]));
-                setLeads((prev) =>
-                  prev.map((l) => leadMap.get(l.id) || l)
-                );
+                setLeads((prev) => prev.map((l) => leadMap.get(l.id) || l));
               }}
               selectedLeads={selectedLeads}
               onSelectLead={handleSelectLead}
@@ -411,16 +543,26 @@ export default function Leads() {
           </div>
         )}
 
-        {/* Table View Placeholder */}
+        {/* Table View */}
         {view === "table" && (
-          <Card variant="glass">
-            <CardContent className="p-12 text-center">
-              <p className="text-muted-foreground">Table view coming soon...</p>
-              <Button variant="outline" className="mt-4" onClick={() => setView("kanban")}>
-                Switch to Kanban
-              </Button>
-            </CardContent>
-          </Card>
+          <LeadsTable
+            leads={filteredLeads}
+            config={tableConfig}
+            onConfigChange={setTableConfig}
+            selectedLeads={selectedLeads}
+            onSelectLead={handleSelectLead}
+            onSelectAll={handleSelectAll}
+            onViewLead={(lead) => setModalState({ lead, type: "view" })}
+            onEditLead={(lead) =>
+              toast({ title: "Edit Lead", description: `Editing ${lead.name}` })
+            }
+            onCallLead={(lead) => setModalState({ lead, type: "call" })}
+            onEmailLead={(lead) => setModalState({ lead, type: "email" })}
+            onChangeStage={handleChangeStage}
+            onAssignLead={handleAssignLead}
+            onDeleteLead={handleDeleteLead}
+            teamMembers={teamMembers}
+          />
         )}
       </div>
 
