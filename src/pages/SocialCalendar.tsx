@@ -1,219 +1,193 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useMemo } from "react";
+import { AppHeader } from "@/components/layout/AppHeader";
+import { ComplianceCard } from "@/components/social/ComplianceCard";
+import { MonthCalendar } from "@/components/social/MonthCalendar";
+import { WeekCalendar } from "@/components/social/WeekCalendar";
+import { ListView } from "@/components/social/ListView";
+import { DayDetailModal } from "@/components/social/DayDetailModal";
+import { SchedulePostModal, type SchedulePostData } from "@/components/social/SchedulePostModal";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
-  Calendar,
-  Plus,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  Image,
-  Video,
-  Link as LinkIcon,
-  FileText,
-} from "lucide-react";
-import { mockSocialPosts, mockMetrics } from "@/lib/mock-data";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { ChevronLeft, ChevronRight, Plus, Calendar, List } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import {
+  mockSocialPosts,
+  getPostsForMonth,
+  getWeekDates,
+  calculateComplianceStats,
+  PLATFORM_CONFIG,
+  type SocialPost,
+  type SocialPlatform,
+} from "@/lib/social-data";
+
+type CalendarView = "month" | "week" | "list";
+
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"
+];
 
 export default function SocialCalendar() {
-  const getPostTypeIcon = (type: string) => {
-    switch (type) {
-      case "image": return <Image className="w-4 h-4" />;
-      case "video": return <Video className="w-4 h-4" />;
-      case "link": return <LinkIcon className="w-4 h-4" />;
-      default: return <FileText className="w-4 h-4" />;
-    }
+  const { toast } = useToast();
+  const today = new Date();
+  
+  const [view, setView] = useState<CalendarView>("month");
+  const [currentDate, setCurrentDate] = useState(today);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatform[]>([]);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [posts, setPosts] = useState<SocialPost[]>(mockSocialPosts);
+  
+  const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
+  const [showDayModal, setShowDayModal] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+
+  const currentYear = currentDate.getFullYear();
+  const currentMonth = currentDate.getMonth();
+
+  const postsByDate = useMemo(
+    () => getPostsForMonth(posts, currentYear, currentMonth),
+    [posts, currentYear, currentMonth]
+  );
+
+  const weekDates = useMemo(() => getWeekDates(currentDate), [currentDate]);
+
+  const monthStats = useMemo(() => {
+    const startOfMonth = new Date(currentYear, currentMonth, 1);
+    const endOfMonth = new Date(currentYear, currentMonth + 1, 0);
+    return calculateComplianceStats(posts, startOfMonth, endOfMonth);
+  }, [posts, currentYear, currentMonth]);
+
+  const weekStats = useMemo(() => {
+    const startOfWeek = weekDates[0];
+    const endOfWeek = weekDates[6];
+    return { ...calculateComplianceStats(posts, startOfWeek, endOfWeek), period: "week" as const };
+  }, [posts, weekDates]);
+
+  const togglePlatform = (platform: SocialPlatform) => {
+    setSelectedPlatforms((prev) =>
+      prev.includes(platform) ? prev.filter((p) => p !== platform) : [...prev, platform]
+    );
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "published": return <Badge variant="success"><CheckCircle2 className="w-3 h-3 mr-1" />Published</Badge>;
-      case "scheduled": return <Badge variant="info"><Clock className="w-3 h-3 mr-1" />Scheduled</Badge>;
-      case "missed": return <Badge variant="destructive"><AlertTriangle className="w-3 h-3 mr-1" />Missed</Badge>;
-      default: return <Badge variant="secondary">{status}</Badge>;
-    }
+  const handlePrevious = () => {
+    const newDate = new Date(currentDate);
+    if (view === "month") newDate.setMonth(newDate.getMonth() - 1);
+    else if (view === "week") newDate.setDate(newDate.getDate() - 7);
+    setCurrentDate(newDate);
   };
 
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const currentDate = new Date();
-  const currentMonth = currentDate.toLocaleString("default", { month: "long", year: "numeric" });
+  const handleNext = () => {
+    const newDate = new Date(currentDate);
+    if (view === "month") newDate.setMonth(newDate.getMonth() + 1);
+    else if (view === "week") newDate.setDate(newDate.getDate() + 7);
+    setCurrentDate(newDate);
+  };
+
+  const handleDayClick = (date: string) => {
+    setSelectedDayDate(date);
+    setShowDayModal(true);
+  };
+
+  const handlePostClick = (post: SocialPost) => {
+    toast({ title: "Post Details", description: `Viewing ${PLATFORM_CONFIG[post.platform].label} post` });
+  };
+
+  const handleSchedulePost = (data: SchedulePostData) => {
+    const newPosts: SocialPost[] = data.platforms.map((platform, index) => ({
+      id: `post-new-${Date.now()}-${index}`,
+      platform,
+      content: data.content,
+      scheduledDate: data.scheduledDate.toISOString().split("T")[0],
+      scheduledTime: data.scheduledTime,
+      status: "scheduled" as const,
+      contentType: platform === "twitter" ? "tweet" as const : "feed" as const,
+      tags: data.tags,
+      campaign: data.campaign,
+    }));
+    setPosts((prev) => [...prev, ...newPosts]);
+    toast({ title: "Post Scheduled", description: `Scheduled ${data.platforms.length} post(s)` });
+  };
+
+  const getDateLabel = () => {
+    if (view === "month") return `${MONTHS[currentMonth]} ${currentYear}`;
+    if (view === "week") {
+      const start = weekDates[0], end = weekDates[6];
+      return start.getMonth() === end.getMonth()
+        ? `${MONTHS[start.getMonth()]} ${start.getDate()} - ${end.getDate()}, ${start.getFullYear()}`
+        : `${MONTHS[start.getMonth()]} ${start.getDate()} - ${MONTHS[end.getMonth()]} ${end.getDate()}`;
+    }
+    return "";
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Social Calendar</h1>
-          <p className="text-muted-foreground">Plan and track social media posts with compliance monitoring</p>
+    <div className="flex flex-col min-h-screen">
+      <AppHeader title="Social Media Calendar" subtitle="Schedule posts and track compliance across platforms" />
+
+      <div className="flex-1 p-6 space-y-6 overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center rounded-lg border border-border p-1">
+              <Button variant={view === "month" ? "default" : "ghost"} size="sm" onClick={() => setView("month")}>
+                <Calendar className="w-4 h-4 mr-1" />Month
+              </Button>
+              <Button variant={view === "week" ? "default" : "ghost"} size="sm" onClick={() => setView("week")}>Week</Button>
+              <Button variant={view === "list" ? "default" : "ghost"} size="sm" onClick={() => setView("list")}>
+                <List className="w-4 h-4 mr-1" />List
+              </Button>
+            </div>
+
+            {view !== "list" && (
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="icon" onClick={handlePrevious}><ChevronLeft className="w-4 h-4" /></Button>
+                <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>Today</Button>
+                <span className="min-w-[200px] text-center font-medium">{getDateLabel()}</span>
+                <Button variant="outline" size="icon" onClick={handleNext}><ChevronRight className="w-4 h-4" /></Button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1">
+              {(Object.keys(PLATFORM_CONFIG) as SocialPlatform[]).map((platform) => (
+                <Button key={platform} variant={selectedPlatforms.includes(platform) ? "default" : "outline"} size="sm" className="px-2" onClick={() => togglePlatform(platform)}>
+                  {PLATFORM_CONFIG[platform].icon}
+                </Button>
+              ))}
+            </div>
+            {view === "list" && (
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[140px]"><SelectValue placeholder="Status" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="posted">Posted</SelectItem>
+                  <SelectItem value="scheduled">Scheduled</SelectItem>
+                  <SelectItem value="missed">Missed</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+            <Button onClick={() => setShowScheduleModal(true)}><Plus className="w-4 h-4 mr-2" />Schedule Post</Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">
-            <Filter className="w-4 h-4 mr-2" />
-            Filter
-          </Button>
-          <Button size="sm">
-            <Plus className="w-4 h-4 mr-2" />
-            Schedule Post
-          </Button>
+
+        <div className="flex gap-6 flex-1 overflow-hidden">
+          <div className="flex-1 overflow-hidden">
+            {view === "month" && <MonthCalendar year={currentYear} month={currentMonth} postsByDate={postsByDate} selectedPlatforms={selectedPlatforms} onDayClick={handleDayClick} />}
+            {view === "week" && <WeekCalendar weekDates={weekDates} posts={posts} selectedPlatforms={selectedPlatforms} onPostClick={handlePostClick} />}
+            {view === "list" && <ListView posts={posts} selectedPlatforms={selectedPlatforms} statusFilter={statusFilter} onPostClick={handlePostClick} />}
+          </div>
+          {view === "month" && <ComplianceCard monthStats={monthStats} weekStats={weekStats} />}
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card variant="metric">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Calendar className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{mockMetrics.postsScheduled}</p>
-                <p className="text-xs text-muted-foreground">Scheduled</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card variant="metric">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-success/10">
-                <CheckCircle2 className="w-5 h-5 text-success" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{mockSocialPosts.filter(p => p.status === "published").length}</p>
-                <p className="text-xs text-muted-foreground">Published</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card variant="metric">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-destructive/10">
-                <AlertTriangle className="w-5 h-5 text-destructive" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{mockMetrics.postsMissed}</p>
-                <p className="text-xs text-muted-foreground">Missed</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card variant="metric">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-info/10">
-                <Clock className="w-5 h-5 text-info" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">98%</p>
-                <p className="text-xs text-muted-foreground">Compliance</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Calendar Header */}
-      <Card variant="glass">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-primary" />
-            {currentMonth}
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon">
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-            <Button variant="outline" size="sm">Today</Button>
-            <Button variant="outline" size="icon">
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {/* Calendar Grid */}
-          <div className="grid grid-cols-7 gap-1">
-            {days.map((day) => (
-              <div key={day} className="p-2 text-center text-sm font-medium text-muted-foreground">
-                {day}
-              </div>
-            ))}
-            {/* Calendar days placeholder */}
-            {Array.from({ length: 35 }, (_, i) => {
-              const day = i - 2; // Offset for month start
-              const isToday = day === currentDate.getDate();
-              const isCurrentMonth = day > 0 && day <= 31;
-              
-              return (
-                <div
-                  key={i}
-                  className={`min-h-24 p-2 border border-border/50 rounded-lg ${
-                    isToday ? "bg-primary/10 border-primary/30" : "bg-card/30"
-                  } ${!isCurrentMonth ? "opacity-30" : ""}`}
-                >
-                  {isCurrentMonth && (
-                    <>
-                      <span className={`text-sm ${isToday ? "font-bold text-primary" : "text-muted-foreground"}`}>
-                        {day}
-                      </span>
-                      {/* Show posts for certain days */}
-                      {day === currentDate.getDate() && (
-                        <div className="mt-1 space-y-1">
-                          <div className="text-xs p-1 rounded bg-platform-meta/20 text-platform-meta truncate">
-                            Launch post
-                          </div>
-                        </div>
-                      )}
-                      {day === currentDate.getDate() + 1 && (
-                        <div className="mt-1 space-y-1">
-                          <div className="text-xs p-1 rounded bg-platform-linkedin/20 text-platform-linkedin truncate">
-                            Hiring post
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Upcoming Posts */}
-      <Card variant="glass">
-        <CardHeader>
-          <CardTitle>Upcoming & Recent Posts</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {mockSocialPosts.map((post) => (
-              <div
-                key={post.id}
-                className="flex items-start gap-4 p-4 rounded-lg border border-border bg-card/50 hover:bg-card transition-colors"
-              >
-                <div className="p-2 rounded-lg bg-secondary">
-                  {getPostTypeIcon(post.type)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge variant={post.platform}>{post.platform}</Badge>
-                    {getStatusBadge(post.status)}
-                  </div>
-                  <p className="text-sm text-foreground line-clamp-2">{post.content}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {post.scheduledFor.toLocaleString()}
-                  </p>
-                </div>
-                <Button variant="ghost" size="sm">Edit</Button>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <DayDetailModal date={selectedDayDate} posts={posts} open={showDayModal} onOpenChange={setShowDayModal} onPostClick={handlePostClick} />
+      <SchedulePostModal open={showScheduleModal} onOpenChange={setShowScheduleModal} onSchedule={handleSchedulePost} />
     </div>
   );
 }
