@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
@@ -8,6 +8,9 @@ import { PerformanceChart } from "@/components/dashboard/PerformanceChart";
 import { getCampaignData, type DateRange, type Platform } from "@/lib/campaign-data";
 import { DollarSign } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { MetricCardsGridSkeleton, ChartSkeleton, TableSkeleton, AlertListSkeleton } from "@/components/ui/loading-skeletons";
+import { NoCampaignsEmptyState } from "@/components/ui/empty-states";
+import { ErrorBanner } from "@/components/ui/error-states";
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -21,9 +24,21 @@ function formatCurrency(value: number): string {
 export default function Dashboard() {
   const [dateRange, setDateRange] = useState<DateRange>("7days");
   const [platform, setPlatform] = useState<Platform>("all");
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   
   const data = useMemo(() => getCampaignData(dateRange, platform), [dateRange, platform]);
+  
+  // Simulate initial loading
+  useEffect(() => {
+    setIsLoading(true);
+    setError(null);
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [dateRange, platform]);
   
   const handleCardClick = (metric: string) => {
     toast({
@@ -49,6 +64,12 @@ export default function Dashboard() {
     return { text: "🔴 Weak", variant: "destructive" as const };
   };
 
+  const handleRetry = () => {
+    setError(null);
+    setIsLoading(true);
+    setTimeout(() => setIsLoading(false), 1200);
+  };
+
   return (
     <div className="flex flex-col min-h-screen">
       <AppHeader
@@ -65,91 +86,127 @@ export default function Dashboard() {
           onPlatformChange={setPlatform}
         />
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          <KPICard
-            title="Total Spend"
-            value={data.totalSpend}
-            prefix="$"
-            subtitle={`of ${formatCurrency(data.totalBudget)} budget`}
-            change={data.periodChange.spend}
-            changeLabel="vs last period"
-            sparklineData={data.sparklineData.spend}
-            progress={{ value: data.budgetUtilization, showBar: true }}
-            badge={getBudgetBadge()}
-            onClick={() => handleCardClick("Total Spend")}
+        {/* Error Banner */}
+        {error && (
+          <ErrorBanner
+            title="Failed to load dashboard data"
+            description={error}
+            onRetry={handleRetry}
+            onDismiss={() => setError(null)}
           />
-          
-          <KPICard
-            title="Total Leads"
-            value={data.totalLeads}
-            subtitle="across all campaigns"
-            change={data.periodChange.leads}
-            changeLabel="vs last period"
-            sparklineData={data.sparklineData.leads}
-            badge={{ text: "🟢 On Target", variant: "success" }}
-            onClick={() => handleCardClick("Total Leads")}
-          />
-          
-          <KPICard
-            title="Average CPL"
-            value={data.avgCPL}
-            prefix="$"
-            subtitle={`target: $${data.targetCPL}`}
-            change={data.periodChange.cpl}
-            changeLabel="improvement"
-            sparklineData={data.sparklineData.cpl}
-            badge={getCPLBadge()}
-            onClick={() => handleCardClick("Average CPL")}
-          />
-          
-          <KPICard
-            title="ROAS"
-            value={data.roas}
-            suffix="x"
-            subtitle="return on ad spend"
-            change={data.periodChange.roas}
-            changeLabel="vs last period"
-            sparklineData={data.sparklineData.roas}
-            badge={getROASBadge()}
-            onClick={() => handleCardClick("ROAS")}
-          />
-        </div>
-
-        {/* Budget Alert Banner */}
-        {data.budgetUtilization >= 80 && (
-          <div className="flex items-center justify-between p-4 rounded-xl bg-gradient-warning text-warning-foreground animate-fade-in">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-warning-foreground/20">
-                <DollarSign className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="font-semibold">
-                  Budget Alert: {data.budgetUtilization}% of budget used
-                </p>
-                <p className="text-sm opacity-90">
-                  {formatCurrency(data.totalBudget - data.totalSpend)} remaining
-                </p>
-              </div>
-            </div>
-            <button className="px-4 py-2 text-sm font-medium rounded-lg bg-warning-foreground/20 hover:bg-warning-foreground/30 transition-colors">
-              Review Budget
-            </button>
-          </div>
         )}
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          <div className="xl:col-span-2">
-            <PerformanceChart />
+        {/* Loading State */}
+        {isLoading ? (
+          <div className="space-y-6 animate-fade-in">
+            <MetricCardsGridSkeleton count={4} />
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+              <div className="xl:col-span-2">
+                <ChartSkeleton height={300} />
+              </div>
+              <div className="xl:col-span-1">
+                <AlertListSkeleton count={3} />
+              </div>
+            </div>
+            <div className="rounded-lg border border-border overflow-hidden">
+              <TableSkeleton rows={5} columns={6} />
+            </div>
           </div>
-          <div className="xl:col-span-1">
-            <AlertsList />
-          </div>
-        </div>
+        ) : data.totalLeads === 0 && data.totalSpend === 0 ? (
+          /* Empty State */
+          <NoCampaignsEmptyState onAction={() => toast({ title: "Opening integrations..." })} />
+        ) : (
+          /* Content */
+          <>
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 animate-fade-in">
+              <KPICard
+                title="Total Spend"
+                value={data.totalSpend}
+                prefix="$"
+                subtitle={`of ${formatCurrency(data.totalBudget)} budget`}
+                change={data.periodChange.spend}
+                changeLabel="vs last period"
+                sparklineData={data.sparklineData.spend}
+                progress={{ value: data.budgetUtilization, showBar: true }}
+                badge={getBudgetBadge()}
+                onClick={() => handleCardClick("Total Spend")}
+              />
+              
+              <KPICard
+                title="Total Leads"
+                value={data.totalLeads}
+                subtitle="across all campaigns"
+                change={data.periodChange.leads}
+                changeLabel="vs last period"
+                sparklineData={data.sparklineData.leads}
+                badge={{ text: "🟢 On Target", variant: "success" }}
+                onClick={() => handleCardClick("Total Leads")}
+              />
+              
+              <KPICard
+                title="Average CPL"
+                value={data.avgCPL}
+                prefix="$"
+                subtitle={`target: $${data.targetCPL}`}
+                change={data.periodChange.cpl}
+                changeLabel="improvement"
+                sparklineData={data.sparklineData.cpl}
+                badge={getCPLBadge()}
+                onClick={() => handleCardClick("Average CPL")}
+              />
+              
+              <KPICard
+                title="ROAS"
+                value={data.roas}
+                suffix="x"
+                subtitle="return on ad spend"
+                change={data.periodChange.roas}
+                changeLabel="vs last period"
+                sparklineData={data.sparklineData.roas}
+                badge={getROASBadge()}
+                onClick={() => handleCardClick("ROAS")}
+              />
+            </div>
 
-        {/* Campaign Table */}
-        <CampaignTable />
+            {/* Budget Alert Banner */}
+            {data.budgetUtilization >= 80 && (
+              <div className="flex items-center justify-between p-4 rounded-xl bg-gradient-warning text-warning-foreground animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-warning-foreground/20">
+                    <DollarSign className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="font-semibold">
+                      Budget Alert: {data.budgetUtilization}% of budget used
+                    </p>
+                    <p className="text-sm opacity-90">
+                      {formatCurrency(data.totalBudget - data.totalSpend)} remaining
+                    </p>
+                  </div>
+                </div>
+                <button className="px-4 py-2 text-sm font-medium rounded-lg bg-warning-foreground/20 hover:bg-warning-foreground/30 transition-colors">
+                  Review Budget
+                </button>
+              </div>
+            )}
+
+            {/* Main Content Grid */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 animate-slide-up">
+              <div className="xl:col-span-2">
+                <PerformanceChart />
+              </div>
+              <div className="xl:col-span-1">
+                <AlertsList />
+              </div>
+            </div>
+
+            {/* Campaign Table */}
+            <div className="animate-slide-up">
+              <CampaignTable />
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,6 +8,8 @@ import { ScheduleReportModal } from "@/components/reports/ScheduleReportModal";
 import { ReportPreviewModal } from "@/components/reports/ReportPreviewModal";
 import { RecentReportsTable } from "@/components/reports/RecentReportsTable";
 import { ScheduledReportsTable } from "@/components/reports/ScheduledReportsTable";
+import { ReportTemplateCardSkeleton, TableSkeleton } from "@/components/ui/loading-skeletons";
+import { NoReportsEmptyState } from "@/components/ui/empty-states";
 import {
   reportTemplates,
   mockRecentReports,
@@ -21,6 +23,13 @@ export default function Reports() {
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Simulate loading
+  useEffect(() => {
+    const timer = setTimeout(() => setIsLoading(false), 1000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handlePreview = (template: ReportTemplate) => {
     setSelectedTemplate(template);
@@ -75,17 +84,25 @@ export default function Reports() {
         <h2 className="text-lg font-semibold text-foreground mb-4">
           Report Templates
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {reportTemplates.map((template) => (
-            <ReportTemplateCard
-              key={template.id}
-              template={template}
-              onPreview={() => handlePreview(template)}
-              onGenerate={() => handleGenerate(template)}
-              onSchedule={() => handleSchedule(template)}
-            />
-          ))}
-        </div>
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-fade-in">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <ReportTemplateCardSkeleton key={i} />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-fade-in">
+            {reportTemplates.map((template) => (
+              <ReportTemplateCard
+                key={template.id}
+                template={template}
+                onPreview={() => handlePreview(template)}
+                onGenerate={() => handleGenerate(template)}
+                onSchedule={() => handleSchedule(template)}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Reports Tables */}
@@ -96,11 +113,29 @@ export default function Reports() {
         </TabsList>
 
         <TabsContent value="recent">
-          <RecentReportsTable reports={mockRecentReports} />
+          {isLoading ? (
+            <div className="rounded-lg border border-border overflow-hidden animate-fade-in">
+              <TableSkeleton rows={5} columns={5} />
+            </div>
+          ) : mockRecentReports.length === 0 ? (
+            <NoReportsEmptyState onAction={() => setGenerateModalOpen(true)} />
+          ) : (
+            <div className="animate-fade-in">
+              <RecentReportsTable reports={mockRecentReports} />
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="scheduled">
-          <ScheduledReportsTable reports={mockScheduledReports} />
+          {isLoading ? (
+            <div className="rounded-lg border border-border overflow-hidden animate-fade-in">
+              <TableSkeleton rows={5} columns={5} />
+            </div>
+          ) : (
+            <div className="animate-fade-in">
+              <ScheduledReportsTable reports={mockScheduledReports} />
+            </div>
+          )}
         </TabsContent>
       </Tabs>
 
