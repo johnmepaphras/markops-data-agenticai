@@ -18,6 +18,7 @@ import {
   LogOut,
   Building2,
   ChevronsUpDown,
+  Plug,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -37,6 +38,7 @@ const navigation = [
   { name: "Social Calendar", href: "/social-calendar", icon: Calendar },
   { name: "Reports", href: "/reports", icon: FileText },
   { name: "Alerts", href: "/alerts", icon: Bell, badge: mockMetrics.alertsUnread.toString() },
+  { name: "Connectors", href: "/connectors", icon: Plug },
   { name: "Markops AI", href: "/ai-assistant", icon: Sparkles, highlight: true },
 ];
 

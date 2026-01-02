@@ -17,6 +17,7 @@ import Reports from "./pages/Reports";
 import Alerts from "./pages/Alerts";
 import AIAssistant from "./pages/AIAssistant";
 import SettingsPage from "./pages/Settings";
+import Connectors from "./pages/Connectors";
 
 const queryClient = new QueryClient();
 
@@ -41,6 +42,7 @@ const App = () => (
             <Route path="/reports" element={<Reports />} />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/ai-assistant" element={<AIAssistant />} />
+            <Route path="/connectors" element={<Connectors />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
 
