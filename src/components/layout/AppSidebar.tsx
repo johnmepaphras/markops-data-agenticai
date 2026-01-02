@@ -73,43 +73,47 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
         collapsed ? "w-[72px]" : "w-64"
       )}
     >
-      {/* Logo */}
+      {/* Logo & Toggle */}
       <div className="flex items-center justify-between h-16 px-4 border-b border-sidebar-border">
-        {!collapsed && (
-          <div className="flex items-center gap-2">
+        {!collapsed ? (
+          <>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/20">
+                <Sparkles className="w-5 h-5 text-primary-foreground" />
+              </div>
+              <div>
+                <span className="text-lg font-bold text-sidebar-foreground">
+                  Markops<span className="text-sidebar-primary">AI</span>
+                </span>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onToggle}
+              className="w-8 h-8 text-sidebar-muted hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              aria-label="Collapse sidebar"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-2 w-full">
             <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/20">
               <Sparkles className="w-5 h-5 text-primary-foreground" />
             </div>
-            <div>
-              <span className="text-lg font-bold text-sidebar-foreground">
-                Markops<span className="text-sidebar-primary">AI</span>
-              </span>
-            </div>
-          </div>
-        )}
-        {collapsed && (
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/20 mx-auto">
-            <Sparkles className="w-5 h-5 text-primary-foreground" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onToggle}
+              className="w-8 h-8 text-sidebar-muted hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              aria-label="Expand sidebar"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
           </div>
         )}
       </div>
-
-      {/* Toggle Button */}
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={onToggle}
-        className={cn(
-          "absolute top-[72px] -right-3 w-6 h-6 rounded-full bg-sidebar border border-sidebar-border shadow-md z-10 p-0",
-          "text-sidebar-muted hover:text-sidebar-foreground hover:bg-sidebar-accent"
-        )}
-      >
-        {collapsed ? (
-          <ChevronRight className="w-3 h-3" />
-        ) : (
-          <ChevronLeft className="w-3 h-3" />
-        )}
-      </Button>
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
