@@ -15,10 +15,12 @@ import {
   ExternalLink,
   Check,
   Plug,
-  ArrowRight
+  ArrowRight,
+  Settings2
 } from "lucide-react";
 import { connectors, connectorCategories, connectorFeatures, Connector } from "@/lib/connectors-data";
 import { cn } from "@/lib/utils";
+import { ConnectorConfigModal } from "@/components/connectors/ConnectorConfigModal";
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutGrid,
@@ -29,7 +31,13 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Users,
 };
 
-function ConnectorCard({ connector, onConnect }: { connector: Connector; onConnect: (id: string) => void }) {
+function ConnectorCard({ 
+  connector, 
+  onConfigure 
+}: { 
+  connector: Connector; 
+  onConfigure: (connector: Connector) => void;
+}) {
   return (
     <Card className="group hover:shadow-lg hover:border-primary/30 transition-all duration-300 bg-card">
       <CardContent className="p-6">
@@ -78,7 +86,7 @@ function ConnectorCard({ connector, onConnect }: { connector: Connector; onConne
             <Button 
               size="sm" 
               className="gap-2"
-              onClick={() => onConnect(connector.id)}
+              onClick={() => onConfigure(connector)}
             >
               <Plug className="w-4 h-4" />
               Connect
@@ -88,10 +96,10 @@ function ConnectorCard({ connector, onConnect }: { connector: Connector; onConne
               size="sm" 
               variant="outline"
               className="gap-2"
-              onClick={() => onConnect(connector.id)}
+              onClick={() => onConfigure(connector)}
             >
-              Manage
-              <ArrowRight className="w-4 h-4" />
+              <Settings2 className="w-4 h-4" />
+              Configure
             </Button>
           )}
         </div>
@@ -119,20 +127,39 @@ function FeatureCard({ icon, title, description }: { icon: string; title: string
 export default function Connectors() {
   const [searchQuery, setSearchQuery] = useState("");
   const [connectorState, setConnectorState] = useState(connectors);
+  const [selectedConnector, setSelectedConnector] = useState<Connector | null>(null);
+  const [configModalOpen, setConfigModalOpen] = useState(false);
+
+  const handleConfigure = (connector: Connector) => {
+    setSelectedConnector(connector);
+    setConfigModalOpen(true);
+  };
 
   const handleConnect = (id: string) => {
     setConnectorState(prev => 
-      prev.map(c => c.id === id ? { ...c, connected: !c.connected } : c)
+      prev.map(c => c.id === id ? { ...c, connected: true } : c)
+    );
+    setSelectedConnector(prev => prev ? { ...prev, connected: true } : null);
+    
+    const connector = connectorState.find(c => c.id === id);
+    if (connector) {
+      toast({
+        title: "Connected Successfully!",
+        description: `${connector.name} is now connected and syncing data.`,
+      });
+    }
+  };
+
+  const handleDisconnect = (id: string) => {
+    setConnectorState(prev => 
+      prev.map(c => c.id === id ? { ...c, connected: false } : c)
     );
     
     const connector = connectorState.find(c => c.id === id);
     if (connector) {
       toast({
-        title: connector.connected ? "Disconnected" : "Connected Successfully!",
-        description: connector.connected 
-          ? `${connector.name} has been disconnected.`
-          : `${connector.name} is now connected and syncing data.`,
-        variant: connector.connected ? "default" : "default",
+        title: "Disconnected",
+        description: `${connector.name} has been disconnected.`,
       });
     }
   };
@@ -193,7 +220,7 @@ export default function Connectors() {
                   <ConnectorCard 
                     key={connector.id} 
                     connector={connector} 
-                    onConnect={handleConnect}
+                    onConfigure={handleConfigure}
                   />
                 ))}
               </div>
@@ -224,6 +251,15 @@ export default function Connectors() {
           </div>
         </section>
       </div>
+
+      {/* Configuration Modal */}
+      <ConnectorConfigModal
+        connector={selectedConnector}
+        open={configModalOpen}
+        onOpenChange={setConfigModalOpen}
+        onConnect={handleConnect}
+        onDisconnect={handleDisconnect}
+      />
     </div>
   );
 }
