@@ -61,7 +61,7 @@ const getRoleBadgeColor = (role: UserRole) => {
     case "manager":
       return "bg-accent/20 text-accent border-accent/30";
     case "client":
-      return "bg-alert-success/20 text-alert-success border-alert-success/30";
+      return "bg-accent/20 text-accent border-accent/30";
     default:
       return "bg-muted text-muted-foreground";
   }
