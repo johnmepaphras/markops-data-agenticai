@@ -7,7 +7,6 @@ import {
   DollarSign,
   Users,
   Calendar,
-  MessageSquare,
   FileText,
   Bell,
   Settings,
@@ -19,6 +18,7 @@ import {
   Building2,
   ChevronsUpDown,
   Plug,
+  Shield,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -28,23 +28,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { mockUser, mockMetrics } from "@/lib/mock-data";
+import { mockMetrics } from "@/lib/mock-data";
+import { useAuth, getNavigationForRole, UserRole } from "@/lib/auth-context";
 
-const navigation = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Campaigns", href: "/campaigns", icon: Activity },
-  { name: "Budget Tracker", href: "/budget", icon: DollarSign },
-  { name: "Leads", href: "/leads", icon: Users, badge: "12" },
-  { name: "Social Calendar", href: "/social-calendar", icon: Calendar },
-  { name: "Reports", href: "/reports", icon: FileText },
-  { name: "Alerts", href: "/alerts", icon: Bell, badge: mockMetrics.alertsUnread.toString() },
-  { name: "Connectors", href: "/connectors", icon: Plug },
-  { name: "Markops AI", href: "/ai-assistant", icon: Sparkles, highlight: true },
-];
-
-const bottomNav = [
-  { name: "Settings", href: "/settings", icon: Settings },
-];
+const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+  Dashboard: LayoutDashboard,
+  Campaigns: Activity,
+  "Budget Tracker": DollarSign,
+  Leads: Users,
+  "Social Calendar": Calendar,
+  Reports: FileText,
+  Alerts: Bell,
+  Connectors: Plug,
+  "Markops AI": Sparkles,
+};
 
 const workspaces = [
   { id: "1", name: "TechCorp Inc.", role: "Admin" },
@@ -57,14 +54,35 @@ interface AppSidebarProps {
   onToggle: () => void;
 }
 
+const getRoleBadgeColor = (role: UserRole) => {
+  switch (role) {
+    case "admin":
+      return "bg-primary/20 text-primary border-primary/30";
+    case "manager":
+      return "bg-accent/20 text-accent border-accent/30";
+    case "client":
+      return "bg-alert-success/20 text-alert-success border-alert-success/30";
+    default:
+      return "bg-muted text-muted-foreground";
+  }
+};
+
 export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const handleLogout = () => {
-    localStorage.removeItem("markops_session");
+    logout();
     navigate("/login");
   };
+
+  // Get navigation items based on user role
+  const navigation = user ? getNavigationForRole(user.role) : [];
+
+  const bottomNav = [
+    { name: "Settings", href: "/settings", icon: Settings },
+  ];
 
   return (
     <aside
@@ -115,11 +133,27 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
         )}
       </div>
 
+      {/* Role Badge */}
+      {!collapsed && user && (
+        <div className="px-4 py-2 border-b border-sidebar-border">
+          <div className={cn(
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium",
+            getRoleBadgeColor(user.role)
+          )}>
+            <Shield className="w-3 h-3" />
+            <span className="capitalize">{user.role} Access</span>
+          </div>
+        </div>
+      )}
+
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {navigation.map((item) => {
           const isActive = location.pathname === item.href;
           const isHighlighted = 'highlight' in item && item.highlight;
+          const Icon = iconMap[item.name] || LayoutDashboard;
+          const badge = item.name === "Leads" ? "12" : item.name === "Alerts" ? mockMetrics.alertsUnread.toString() : undefined;
+          
           return (
             <NavLink
               key={item.name}
@@ -132,7 +166,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                 isHighlighted && !isActive && "bg-gradient-to-r from-primary/20 to-accent/20 border border-primary/30 hover:from-primary/30 hover:to-accent/30"
               )}
             >
-              <item.icon className={cn(
+              <Icon className={cn(
                 "w-5 h-5 shrink-0",
                 isActive && "text-sidebar-primary",
                 isHighlighted && "text-primary"
@@ -142,22 +176,22 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                   <span className={cn("flex-1", isHighlighted && "bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent font-semibold")}>
                     {item.name}
                   </span>
-                  {item.badge && (
+                  {badge && (
                     <Badge
                       variant={item.name === "Alerts" ? "critical" : "secondary"}
                       className="h-5 min-w-5 flex items-center justify-center text-[10px]"
                     >
-                      {item.badge}
+                      {badge}
                     </Badge>
                   )}
                 </>
               )}
-              {collapsed && item.badge && (
+              {collapsed && badge && (
                 <Badge
                   variant={item.name === "Alerts" ? "critical" : "secondary"}
                   className="absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center text-[9px] p-0"
                 >
-                  {item.badge}
+                  {badge}
                 </Badge>
               )}
             </NavLink>
@@ -197,7 +231,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
               >
                 <Building2 className="w-5 h-5 shrink-0" />
                 <div className="flex-1 text-left min-w-0">
-                  <p className="text-sm font-medium truncate">{mockUser.company}</p>
+                  <p className="text-sm font-medium truncate">{user?.company || "Workspace"}</p>
                   <p className="text-xs text-sidebar-muted">Workspace</p>
                 </div>
                 <ChevronsUpDown className="w-4 h-4 text-sidebar-muted shrink-0" />
@@ -230,15 +264,15 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
           )}
         >
           <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground text-xs font-bold shrink-0">
-            {mockUser.avatar}
+            {user?.avatar || user?.name?.split(" ").map(n => n[0]).join("") || "U"}
           </div>
           {!collapsed && (
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-sidebar-foreground truncate">
-                {mockUser.name}
+                {user?.name || "User"}
               </p>
-              <p className="text-xs text-sidebar-muted truncate">
-                {mockUser.role}
+              <p className="text-xs text-sidebar-muted truncate capitalize">
+                {user?.role || "Guest"}
               </p>
             </div>
           )}

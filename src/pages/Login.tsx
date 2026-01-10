@@ -14,8 +14,10 @@ import {
   TrendingUp,
   Users,
   FileText,
-  Clock
+  Clock,
+  Info
 } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
 
 interface FormErrors {
   email?: string;
@@ -31,14 +33,14 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const navigate = useNavigate();
+  const { login, isAuthenticated } = useAuth();
 
   // Check if user is already logged in
   useEffect(() => {
-    const session = localStorage.getItem("markops_session");
-    if (session) {
+    if (isAuthenticated) {
       navigate("/dashboard");
     }
-  }, [navigate]);
+  }, [isAuthenticated, navigate]);
 
   const validateEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -64,10 +66,6 @@ export default function Login() {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Valid mock credentials
-  const VALID_EMAIL = "admin@markops.ai";
-  const VALID_PASSWORD = "Rr5424@tysw12345";
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -78,37 +76,13 @@ export default function Login() {
     setIsLoading(true);
     setErrors({});
     
-    // Simulate API call delay
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const result = await login(email, password);
     
-    // Check against valid mock credentials
-    if (email !== VALID_EMAIL || password !== VALID_PASSWORD) {
-      setErrors({ general: "Invalid email or password. Please try again." });
+    if (!result.success) {
+      setErrors({ general: result.error || "Login failed" });
       setIsLoading(false);
       return;
     }
-    
-    // Mock authentication - only accepts valid credentials
-    const mockUser = {
-      id: "user_001",
-      email: VALID_EMAIL,
-      name: "Admin",
-      role: "Marketing Manager",
-      company: "Markops AI",
-      avatar: null,
-      loginTime: new Date().toISOString(),
-    };
-
-    // Store session in localStorage
-    const sessionData = {
-      user: mockUser,
-      token: "mock_jwt_token_" + Date.now(),
-      expiresAt: rememberMe 
-        ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() // 30 days
-        : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), // 1 day
-    };
-
-    localStorage.setItem("markops_session", JSON.stringify(sessionData));
     
     setIsLoading(false);
     navigate("/dashboard");
@@ -125,6 +99,13 @@ export default function Login() {
     setErrors({ general: "SSO is disabled. Please use email/password login." });
     setIsLoading(false);
   };
+
+  // Demo accounts info
+  const demoAccounts = [
+    { role: "Admin", email: "admin@markops.ai", password: "Rr5424@tysw12345" },
+    { role: "Manager", email: "manager@markops.ai", password: "Manager123!" },
+    { role: "Client", email: "client@markops.ai", password: "Client123!" },
+  ];
 
   const benefits = [
     {
@@ -457,6 +438,30 @@ export default function Login() {
                   </svg>
                   Microsoft
                 </Button>
+              </div>
+
+              {/* Demo Accounts Info */}
+              <div className="mt-4 p-3 rounded-lg bg-muted/50 border border-border">
+                <div className="flex items-center gap-2 mb-2">
+                  <Info className="w-4 h-4 text-primary" />
+                  <span className="text-xs font-medium text-foreground">Demo Accounts</span>
+                </div>
+                <div className="space-y-1.5">
+                  {demoAccounts.map((account) => (
+                    <button
+                      key={account.role}
+                      type="button"
+                      onClick={() => {
+                        setEmail(account.email);
+                        setPassword(account.password);
+                      }}
+                      className="w-full text-left px-2 py-1 rounded text-xs hover:bg-accent transition-colors"
+                    >
+                      <span className="font-medium text-primary">{account.role}:</span>{" "}
+                      <span className="text-muted-foreground">{account.email}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </CardContent>
           </Card>

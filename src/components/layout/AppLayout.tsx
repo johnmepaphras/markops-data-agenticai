@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import { Outlet, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { QuickActionsFAB } from "./QuickActionsFAB";
+import { useAuth, ROUTE_ACCESS } from "@/lib/auth-context";
 
 export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, isAuthenticated } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // Hide sidebar on AI Assistant page for immersive experience
@@ -14,11 +16,20 @@ export function AppLayout() {
 
   // Check authentication
   useEffect(() => {
-    const session = localStorage.getItem("markops_session");
-    if (!session) {
+    if (!isAuthenticated) {
       navigate("/login");
     }
-  }, [navigate]);
+  }, [isAuthenticated, navigate]);
+
+  // Check route access based on role
+  const allowedRoles = ROUTE_ACCESS[location.pathname];
+  if (user && allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
 
   return (
     <div className="flex h-screen w-full bg-background overflow-hidden">
