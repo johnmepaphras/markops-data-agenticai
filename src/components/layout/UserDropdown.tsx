@@ -17,15 +17,22 @@ import {
   DropdownMenuTrigger,
   DropdownMenuGroup,
 } from "@/components/ui/dropdown-menu";
-import { mockUser } from "@/lib/mock-data";
+import { useAuth } from "@/lib/auth-context";
 
 export function UserDropdown() {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const handleLogout = () => {
-    localStorage.removeItem("markops_session");
+    logout();
     navigate("/login");
   };
+
+  // Get display values from authenticated user or fallback
+  const displayName = user?.name || "Guest";
+  const displayCompany = user?.company || "";
+  const displayEmail = user?.email || "";
+  const displayAvatar = user?.avatar || displayName.split(" ").map(n => n[0]).join("").toUpperCase();
 
   return (
     <DropdownMenu>
@@ -35,11 +42,11 @@ export function UserDropdown() {
           className="flex items-center gap-2 px-2 hover:bg-accent"
         >
           <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground text-sm font-bold">
-            {mockUser.avatar}
+            {displayAvatar}
           </div>
           <div className="hidden md:block text-left">
-            <p className="text-sm font-medium text-foreground">{mockUser.name}</p>
-            <p className="text-xs text-muted-foreground">{mockUser.company}</p>
+            <p className="text-sm font-medium text-foreground">{displayName}</p>
+            <p className="text-xs text-muted-foreground">{displayCompany}</p>
           </div>
           <ChevronsUpDown className="w-4 h-4 text-muted-foreground hidden md:block" />
         </Button>
@@ -51,8 +58,8 @@ export function UserDropdown() {
       >
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium text-foreground">{mockUser.name}</p>
-            <p className="text-xs text-muted-foreground">{mockUser.email}</p>
+            <p className="text-sm font-medium text-foreground">{displayName}</p>
+            <p className="text-xs text-muted-foreground">{displayEmail}</p>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
