@@ -7,12 +7,12 @@ import {
   Users, 
   MousePointerClick, 
   Activity,
-  ChevronRight,
-  Plus,
   Clock,
   TrendingUp,
   TrendingDown,
-  FileText
+  Settings2,
+  Save,
+  LayoutGrid,
 } from "lucide-react";
 import {
   Select,
@@ -21,6 +21,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   BarChart,
   Bar,
@@ -34,6 +40,9 @@ import { MetricCardsGridSkeleton, ChartSkeleton } from "@/components/ui/loading-
 import { mockCampaigns } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth-context";
+import { DashboardCustomizer } from "@/components/dashboard/DashboardCustomizer";
+import { mockDashboardViews, DashboardView } from "@/lib/dashboard-config";
 
 const weeklyPerformanceData = [
   { name: "Week 1", value: 180 },
@@ -46,7 +55,7 @@ const weeklyPerformanceData = [
 const recentActivity = [
   {
     id: "1",
-    icon: Plus,
+    icon: Activity,
     iconBg: "bg-primary/20 text-primary",
     text: 'Jane Doe created a new campaign',
     link: "Summer Sale 2024",
@@ -69,14 +78,6 @@ const recentActivity = [
     suffix: " reached 90% of monthly cap.",
     time: "1 day ago",
   },
-  {
-    id: "4",
-    icon: FileText,
-    iconBg: "bg-alert-success/20 text-alert-success",
-    text: 'Report generated successfully:',
-    link: "Weekly KPI Summary",
-    time: "1 day ago",
-  },
 ];
 
 function formatCurrency(value: number): string {
@@ -91,7 +92,11 @@ function formatCurrency(value: number): string {
 export default function MarketingDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [dateRange, setDateRange] = useState("30days");
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [currentView, setCurrentView] = useState<DashboardView>(mockDashboardViews[0]);
+  const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   // Calculate totals from campaigns
   const totalSpend = mockCampaigns.reduce((sum, c) => sum + c.spent, 0);
@@ -105,32 +110,65 @@ export default function MarketingDashboard() {
     return () => clearTimeout(timer);
   }, []);
 
+  const handleSaveView = (view: DashboardView) => {
+    setSavedViews((prev) => {
+      const existing = prev.findIndex((v) => v.id === view.id);
+      if (existing >= 0) {
+        const updated = [...prev];
+        updated[existing] = view;
+        return updated;
+      }
+      return [...prev, view];
+    });
+    setCurrentView(view);
+  };
+
+  const handleLoadView = (viewId: string) => {
+    const view = savedViews.find((v) => v.id === viewId);
+    if (view) {
+      setCurrentView(view);
+    }
+  };
+
+  // Get enabled widgets
+  const enabledWidgets = currentView.widgets.filter((w) => w.enabled);
+  const kpiWidgets = enabledWidgets.filter((w) => w.type === "kpi-card");
+  const hasPerformanceChart = enabledWidgets.some((w) => w.type === "performance-chart");
+  const hasActivityFeed = enabledWidgets.some((w) => w.type === "activity-feed");
+
   const kpiCards = [
     {
+      id: "kpi-spend",
       title: "Total Spend",
       value: formatCurrency(totalSpend),
       change: 12.5,
       icon: DollarSign,
     },
     {
+      id: "kpi-leads",
       title: "Total Leads",
       value: totalLeads.toLocaleString(),
       change: 8.2,
       icon: Users,
     },
     {
+      id: "kpi-cpc",
       title: "Cost Per Click",
       value: `$${avgCPC.toFixed(2)}`,
       change: -2.1,
       icon: MousePointerClick,
     },
     {
+      id: "kpi-campaigns",
       title: "Active Campaigns",
       value: activeCampaigns.toString(),
       icon: Activity,
       badge: "Active",
     },
-  ];
+  ].filter((kpi) => kpiWidgets.some((w) => w.id === kpi.id));
+
+  // Check if user is a client (limited view)
+  const isClient = user?.role === "client";
 
   return (
     <div className="space-y-6">
@@ -138,13 +176,66 @@ export default function MarketingDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Marketing Overview</h1>
-          <p className="text-muted-foreground">Real-time performance analytics for your active campaigns.</p>
+          <p className="text-muted-foreground">
+            {isClient 
+              ? "Performance summary for your marketing campaigns."
+              : "Real-time performance analytics for your active campaigns."}
+          </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline">Customize View</Button>
+          {!isClient && (
+            <>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <LayoutGrid className="w-4 h-4 mr-2" />
+                    {currentView.name}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {savedViews.map((view) => (
+                    <DropdownMenuItem
+                      key={view.id}
+                      onClick={() => handleLoadView(view.id)}
+                      className={cn(
+                        "cursor-pointer",
+                        currentView.id === view.id && "bg-accent"
+                      )}
+                    >
+                      {view.name}
+                      {view.isDefault && (
+                        <Badge variant="secondary" className="ml-2 text-xs">
+                          Default
+                        </Badge>
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button variant="outline" onClick={() => setCustomizerOpen(true)}>
+                <Settings2 className="w-4 h-4 mr-2" />
+                Customize
+              </Button>
+            </>
+          )}
           <Button>Export Report</Button>
         </div>
       </div>
+
+      {/* Client Notice */}
+      {isClient && (
+        <div className="flex items-center gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20">
+          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/20">
+            <Users className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <p className="font-medium text-foreground">Client View</p>
+            <p className="text-sm text-muted-foreground">
+              You're viewing a summary dashboard. Contact your account manager for detailed analytics.
+            </p>
+          </div>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="space-y-6 animate-fade-in">
@@ -195,105 +286,117 @@ export default function MarketingDashboard() {
           {/* Main Content Grid */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 animate-slide-up">
             {/* Performance Chart */}
-            <Card className="xl:col-span-2">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Performance Over Time</CardTitle>
-                <Select value={dateRange} onValueChange={setDateRange}>
-                  <SelectTrigger className="w-[140px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="7days">Last 7 Days</SelectItem>
-                    <SelectItem value="30days">Last 30 Days</SelectItem>
-                    <SelectItem value="90days">Last 90 Days</SelectItem>
-                  </SelectContent>
-                </Select>
-              </CardHeader>
-              <CardContent>
-                <div className="h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={weeklyPerformanceData}
-                      margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-                    >
-                      <CartesianGrid 
-                        strokeDasharray="3 3" 
-                        stroke="hsl(var(--border))" 
-                        vertical={false}
-                      />
-                      <XAxis 
-                        dataKey="name" 
-                        tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                        tickLine={false}
-                        axisLine={false}
-                      />
-                      <YAxis 
-                        tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                        tickLine={false}
-                        axisLine={false}
-                      />
-                      <Tooltip 
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px",
-                        }}
-                        cursor={{ fill: "hsl(var(--muted))", opacity: 0.3 }}
-                        formatter={(value: number) => [value, "Conversions"]}
-                      />
-                      <Bar 
-                        dataKey="value" 
-                        fill="hsl(var(--primary))" 
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={60}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
+            {hasPerformanceChart && (
+              <Card className="xl:col-span-2">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle>Performance Over Time</CardTitle>
+                  <Select value={dateRange} onValueChange={setDateRange}>
+                    <SelectTrigger className="w-[140px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="7days">Last 7 Days</SelectItem>
+                      <SelectItem value="30days">Last 30 Days</SelectItem>
+                      <SelectItem value="90days">Last 90 Days</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-[300px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={weeklyPerformanceData}
+                        margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                      >
+                        <CartesianGrid 
+                          strokeDasharray="3 3" 
+                          stroke="hsl(var(--border))" 
+                          vertical={false}
+                        />
+                        <XAxis 
+                          dataKey="name" 
+                          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <YAxis 
+                          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <Tooltip 
+                          contentStyle={{
+                            backgroundColor: "hsl(var(--card))",
+                            border: "1px solid hsl(var(--border))",
+                            borderRadius: "8px",
+                          }}
+                          cursor={{ fill: "hsl(var(--muted))", opacity: 0.3 }}
+                          formatter={(value: number) => [value, "Conversions"]}
+                        />
+                        <Bar 
+                          dataKey="value" 
+                          fill="hsl(var(--primary))" 
+                          radius={[4, 4, 0, 0]}
+                          maxBarSize={60}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Recent Activity */}
-            <Card className="xl:col-span-1">
-              <CardHeader>
-                <CardTitle>Recent Activity</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {recentActivity.map((activity) => (
-                  <div key={activity.id} className="flex items-start gap-3">
-                    <div className={cn(
-                      "flex items-center justify-center w-8 h-8 rounded-full shrink-0",
-                      activity.iconBg
-                    )}>
-                      <activity.icon className="w-4 h-4" />
+            {hasActivityFeed && !isClient && (
+              <Card className="xl:col-span-1">
+                <CardHeader>
+                  <CardTitle>Recent Activity</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {recentActivity.map((activity) => (
+                    <div key={activity.id} className="flex items-start gap-3">
+                      <div className={cn(
+                        "flex items-center justify-center w-8 h-8 rounded-full shrink-0",
+                        activity.iconBg
+                      )}>
+                        <activity.icon className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-foreground">
+                          {activity.text}{" "}
+                          <span className="text-primary hover:underline cursor-pointer">
+                            "{activity.link}"
+                          </span>
+                          {activity.suffix}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {activity.time}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-foreground">
-                        {activity.text}{" "}
-                        <span className="text-primary hover:underline cursor-pointer">
-                          "{activity.link}"
-                        </span>
-                        {activity.suffix}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {activity.time}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-                <Button 
-                  variant="outline" 
-                  className="w-full mt-4"
-                  onClick={() => navigate("/alerts")}
-                >
-                  View All Activity
-                </Button>
-              </CardContent>
-            </Card>
+                  ))}
+                  <Button 
+                    variant="outline" 
+                    className="w-full mt-4"
+                    onClick={() => navigate("/alerts")}
+                  >
+                    View All Activity
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
           </div>
         </>
       )}
+
+      {/* Dashboard Customizer Modal */}
+      <DashboardCustomizer
+        open={customizerOpen}
+        onOpenChange={setCustomizerOpen}
+        currentView={currentView}
+        onSaveView={handleSaveView}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { AuthProvider } from "@/lib/auth-context";
 
 // Pages
 import Login from "./pages/Login";
@@ -24,32 +25,34 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          {/* Public Routes */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<Login />} />
+      <AuthProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/login" element={<Login />} />
 
-          {/* Protected Routes with App Layout */}
-          <Route element={<AppLayout />}>
-            <Route path="/dashboard" element={<MarketingDashboard />} />
-            <Route path="/campaigns" element={<CampaignPerformance />} />
-            <Route path="/budget" element={<BudgetTracker />} />
-            <Route path="/leads" element={<Leads />} />
-            <Route path="/social-calendar" element={<SocialCalendar />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/alerts" element={<Alerts />} />
-            <Route path="/ai-assistant" element={<AIAssistant />} />
-            <Route path="/connectors" element={<Connectors />} />
-            <Route path="/settings" element={<SettingsPage />} />
-          </Route>
+            {/* Protected Routes with App Layout */}
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<MarketingDashboard />} />
+              <Route path="/campaigns" element={<CampaignPerformance />} />
+              <Route path="/budget" element={<BudgetTracker />} />
+              <Route path="/leads" element={<Leads />} />
+              <Route path="/social-calendar" element={<SocialCalendar />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/alerts" element={<Alerts />} />
+              <Route path="/ai-assistant" element={<AIAssistant />} />
+              <Route path="/connectors" element={<Connectors />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Route>
 
-          {/* Catch-all */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
+            {/* Catch-all */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );
