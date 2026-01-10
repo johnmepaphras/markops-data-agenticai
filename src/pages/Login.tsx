@@ -15,7 +15,7 @@ import {
   Users,
   FileText,
   Clock,
-  Info
+  
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
@@ -100,12 +100,6 @@ export default function Login() {
     setIsLoading(false);
   };
 
-  // Demo accounts info
-  const demoAccounts = [
-    { role: "Admin", email: "admin@markops.ai", password: "Rr5424@tysw12345" },
-    { role: "Manager", email: "manager@markops.ai", password: "Manager123!" },
-    { role: "Client", email: "client@markops.ai", password: "Client123!" },
-  ];
 
   const benefits = [
     {
@@ -440,29 +434,6 @@ export default function Login() {
                 </Button>
               </div>
 
-              {/* Demo Accounts Info */}
-              <div className="mt-4 p-3 rounded-lg bg-muted/50 border border-border">
-                <div className="flex items-center gap-2 mb-2">
-                  <Info className="w-4 h-4 text-primary" />
-                  <span className="text-xs font-medium text-foreground">Demo Accounts</span>
-                </div>
-                <div className="space-y-1.5">
-                  {demoAccounts.map((account) => (
-                    <button
-                      key={account.role}
-                      type="button"
-                      onClick={() => {
-                        setEmail(account.email);
-                        setPassword(account.password);
-                      }}
-                      className="w-full text-left px-2 py-1 rounded text-xs hover:bg-accent transition-colors"
-                    >
-                      <span className="font-medium text-primary">{account.role}:</span>{" "}
-                      <span className="text-muted-foreground">{account.email}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
             </CardContent>
           </Card>
 
