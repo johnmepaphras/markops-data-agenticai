@@ -11,8 +11,12 @@ import {
   TrendingUp,
   TrendingDown,
   Settings2,
-  Save,
   LayoutGrid,
+  Percent,
+  Target,
+  Eye,
+  MousePointer,
+  CheckCircle,
 } from "lucide-react";
 import {
   Select,
@@ -43,6 +47,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth-context";
 import { DashboardCustomizer } from "@/components/dashboard/DashboardCustomizer";
 import { mockDashboardViews, DashboardView } from "@/lib/dashboard-config";
+import { useClientAccess, CLIENT_VISIBLE_METRICS } from "@/lib/client-access-config";
 
 const weeklyPerformanceData = [
   { name: "Week 1", value: 180 },
@@ -97,12 +102,23 @@ export default function MarketingDashboard() {
   const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { getConfigForClient } = useClientAccess();
+
+  // Check if user is a client (limited view)
+  const isClient = user?.role === "client";
+  const clientConfig = isClient && user ? getConfigForClient(user.id) : null;
 
   // Calculate totals from campaigns
   const totalSpend = mockCampaigns.reduce((sum, c) => sum + c.spent, 0);
+  const totalBudget = mockCampaigns.reduce((sum, c) => sum + c.budget, 0);
   const totalLeads = mockCampaigns.reduce((sum, c) => sum + c.conversions, 0);
   const totalClicks = mockCampaigns.reduce((sum, c) => sum + c.clicks, 0);
+  const totalImpressions = mockCampaigns.reduce((sum, c) => sum + c.impressions, 0);
   const avgCPC = totalSpend / totalClicks;
+  const avgCPA = totalSpend / totalLeads;
+  const conversionRate = (totalLeads / totalClicks) * 100;
+  const ctr = (totalClicks / totalImpressions) * 100;
+  const roas = (totalLeads * 150) / totalSpend; // Assuming $150 per lead value
   const activeCampaigns = mockCampaigns.filter(c => c.status === "active").length;
 
   useEffect(() => {
@@ -130,45 +146,72 @@ export default function MarketingDashboard() {
     }
   };
 
-  // Get enabled widgets
+  // Get enabled widgets for admin/manager
   const enabledWidgets = currentView.widgets.filter((w) => w.enabled);
   const kpiWidgets = enabledWidgets.filter((w) => w.type === "kpi-card");
-  const hasPerformanceChart = enabledWidgets.some((w) => w.type === "performance-chart");
-  const hasActivityFeed = enabledWidgets.some((w) => w.type === "activity-feed");
+  const hasPerformanceChart = isClient 
+    ? clientConfig?.dashboardSections.performanceChart ?? true
+    : enabledWidgets.some((w) => w.type === "performance-chart");
+  const hasActivityFeed = isClient 
+    ? clientConfig?.dashboardSections.activityFeed ?? false
+    : enabledWidgets.some((w) => w.type === "activity-feed");
 
-  const kpiCards = [
-    {
-      id: "kpi-spend",
-      title: "Total Spend",
-      value: formatCurrency(totalSpend),
-      change: 12.5,
-      icon: DollarSign,
-    },
-    {
-      id: "kpi-leads",
-      title: "Total Leads",
-      value: totalLeads.toLocaleString(),
-      change: 8.2,
-      icon: Users,
-    },
-    {
-      id: "kpi-cpc",
-      title: "Cost Per Click",
-      value: `$${avgCPC.toFixed(2)}`,
-      change: -2.1,
-      icon: MousePointerClick,
-    },
-    {
-      id: "kpi-campaigns",
-      title: "Active Campaigns",
-      value: activeCampaigns.toString(),
-      icon: Activity,
-      badge: "Active",
-    },
-  ].filter((kpi) => kpiWidgets.some((w) => w.id === kpi.id));
+  // Icon mapping for metrics
+  const metricIcons: Record<string, React.ElementType> = {
+    total_spend: DollarSign,
+    total_budget: DollarSign,
+    total_leads: Users,
+    conversion_rate: Percent,
+    cpc: MousePointerClick,
+    cpa: Target,
+    roas: TrendingUp,
+    ctr: MousePointer,
+    impressions: Eye,
+    clicks: MousePointerClick,
+    conversions: CheckCircle,
+    active_campaigns: Activity,
+  };
 
-  // Check if user is a client (limited view)
-  const isClient = user?.role === "client";
+  // All available KPI data
+  const allKpiData: Record<string, { title: string; value: string; change?: number; badge?: string }> = {
+    total_spend: { title: "Total Spend", value: formatCurrency(totalSpend), change: 12.5 },
+    total_budget: { title: "Total Budget", value: formatCurrency(totalBudget), change: 5.0 },
+    total_leads: { title: "Total Leads", value: totalLeads.toLocaleString(), change: 8.2 },
+    conversion_rate: { title: "Conversion Rate", value: `${conversionRate.toFixed(1)}%`, change: 3.1 },
+    cpc: { title: "Cost Per Click", value: `$${avgCPC.toFixed(2)}`, change: -2.1 },
+    cpa: { title: "Cost Per Acquisition", value: `$${avgCPA.toFixed(2)}`, change: -4.5 },
+    roas: { title: "ROAS", value: `${roas.toFixed(1)}x`, change: 15.3 },
+    ctr: { title: "Click-Through Rate", value: `${ctr.toFixed(2)}%`, change: 1.8 },
+    impressions: { title: "Impressions", value: totalImpressions.toLocaleString(), change: 22.4 },
+    clicks: { title: "Clicks", value: totalClicks.toLocaleString(), change: 9.7 },
+    conversions: { title: "Conversions", value: totalLeads.toLocaleString(), change: 8.2 },
+    active_campaigns: { title: "Active Campaigns", value: activeCampaigns.toString(), badge: "Active" },
+  };
+
+  // Determine which KPI cards to show
+  let kpiCards: Array<{ id: string; title: string; value: string; change?: number; badge?: string; icon: React.ElementType }>;
+  
+  if (isClient && clientConfig) {
+    // For clients, show only the metrics configured by admin
+    const showKpiCards = clientConfig.dashboardSections.kpiCards;
+    if (showKpiCards) {
+      kpiCards = clientConfig.visibleMetrics.map((metricId) => ({
+        id: `kpi-${metricId}`,
+        ...allKpiData[metricId],
+        icon: metricIcons[metricId] || Activity,
+      }));
+    } else {
+      kpiCards = [];
+    }
+  } else {
+    // For admin/manager, show based on widget configuration
+    kpiCards = [
+      { id: "kpi-spend", ...allKpiData.total_spend, icon: DollarSign },
+      { id: "kpi-leads", ...allKpiData.total_leads, icon: Users },
+      { id: "kpi-cpc", ...allKpiData.cpc, icon: MousePointerClick },
+      { id: "kpi-campaigns", ...allKpiData.active_campaigns, icon: Activity },
+    ].filter((kpi) => kpiWidgets.some((w) => w.id === kpi.id));
+  }
 
   return (
     <div className="space-y-6">

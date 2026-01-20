@@ -73,20 +73,33 @@ export const ROUTE_ACCESS: Record<string, UserRole[]> = {
 };
 
 // Navigation items visible to each role
-export const getNavigationForRole = (role: UserRole) => {
+// Note: For clients, this provides base navigation. Additional access is controlled
+// by ClientAccessConfig and applied dynamically.
+export const getNavigationForRole = (role: UserRole, clientPageAccess?: {
+  campaigns: boolean;
+  budgetTracker: boolean;
+  reports: boolean;
+  leads: boolean;
+}) => {
   const allNavItems = [
     { name: "Dashboard", href: "/dashboard", roles: ["admin", "manager", "client"] },
-    { name: "Campaigns", href: "/campaigns", roles: ["admin", "manager"] },
-    { name: "Budget Tracker", href: "/budget", roles: ["admin", "manager"] },
-    { name: "Leads", href: "/leads", roles: ["admin", "manager"] },
+    { name: "Campaigns", href: "/campaigns", roles: ["admin", "manager"], clientConfigKey: "campaigns" as const },
+    { name: "Budget Tracker", href: "/budget", roles: ["admin", "manager"], clientConfigKey: "budgetTracker" as const },
+    { name: "Leads", href: "/leads", roles: ["admin", "manager"], clientConfigKey: "leads" as const },
     { name: "Social Calendar", href: "/social-calendar", roles: ["admin", "manager"] },
-    { name: "Reports", href: "/reports", roles: ["admin", "manager"] },
+    { name: "Reports", href: "/reports", roles: ["admin", "manager"], clientConfigKey: "reports" as const },
     { name: "Alerts", href: "/alerts", roles: ["admin", "manager"] },
     { name: "Connectors", href: "/connectors", roles: ["admin", "manager"] },
     { name: "Markops AI", href: "/ai-assistant", roles: ["admin", "manager"], highlight: true },
   ];
 
-  return allNavItems.filter((item) => item.roles.includes(role));
+  return allNavItems.filter((item) => {
+    // For clients with custom page access
+    if (role === "client" && clientPageAccess && item.clientConfigKey) {
+      return clientPageAccess[item.clientConfigKey];
+    }
+    return item.roles.includes(role);
+  });
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthProvider } from "@/lib/auth-context";
+import { ClientAccessProvider } from "@/lib/client-access-config";
 
 // Pages
 import Login from "./pages/Login";
@@ -26,6 +27,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <AuthProvider>
+        <ClientAccessProvider>
         <Toaster />
         <Sonner />
         <BrowserRouter>
@@ -52,6 +54,7 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
+        </ClientAccessProvider>
       </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>

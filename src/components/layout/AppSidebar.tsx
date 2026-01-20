@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { mockMetrics } from "@/lib/mock-data";
 import { useAuth, getNavigationForRole, UserRole } from "@/lib/auth-context";
+import { useClientAccess } from "@/lib/client-access-config";
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Dashboard: LayoutDashboard,
