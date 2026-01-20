@@ -15,6 +15,8 @@ import { WorkspaceSettings } from "@/components/settings/WorkspaceSettings";
 import { SecuritySettings } from "@/components/settings/SecuritySettings";
 import { BillingSettings } from "@/components/settings/BillingSettings";
 import { AdvancedSettings } from "@/components/settings/AdvancedSettings";
+import { ClientAccessSettings } from "@/components/settings/ClientAccessSettings";
+import { useAuth } from "@/lib/auth-context";
 
 import {
   mockUserProfile,
@@ -138,6 +140,8 @@ export default function SettingsPage() {
             onChangeRole={handleChangeRole}
           />
         );
+      case "client-access":
+        return <ClientAccessSettings />;
       case "workspace":
         return <WorkspaceSettings workspace={workspace} onSave={setWorkspace} />;
       case "security":
