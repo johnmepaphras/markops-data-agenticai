@@ -1,26 +1,51 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Mic, MicOff, Paperclip } from "lucide-react";
+import { Send, Mic, MicOff, Paperclip, FileText, X, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+
+export interface UploadedFile {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+}
 
 interface ChatInputProps {
-  onSend: (message: string) => void;
+  onSend: (message: string, files?: UploadedFile[]) => void;
   disabled?: boolean;
   placeholder?: string;
   maxLength?: number;
 }
 
+const ACCEPTED_FILE_TYPES = [
+  "application/pdf",
+  "text/csv",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/json",
+];
+
+const formatFileSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
 export function ChatInput({ 
   onSend, 
   disabled, 
-  placeholder = "Ask about campaign performance...",
+  placeholder = "Ask about campaign performance or upload a report...",
   maxLength = 2000 
 }: ChatInputProps) {
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     // Initialize speech recognition if available
@@ -51,9 +76,10 @@ export function ChatInput({
   }, []);
 
   const handleSend = () => {
-    if (!input.trim() || disabled) return;
-    onSend(input.trim());
+    if ((!input.trim() && uploadedFiles.length === 0) || disabled) return;
+    onSend(input.trim(), uploadedFiles.length > 0 ? uploadedFiles : undefined);
     setInput("");
+    setUploadedFiles([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
@@ -91,15 +117,125 @@ export function ChatInput({
     }
   };
 
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    
+    processFiles(Array.from(files));
+    e.target.value = ''; // Reset input
+  };
+
+  const processFiles = (files: File[]) => {
+    const validFiles = files.filter(file => 
+      ACCEPTED_FILE_TYPES.includes(file.type) || file.name.endsWith('.csv')
+    );
+    
+    const newUploadedFiles: UploadedFile[] = validFiles.map(file => ({
+      id: `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      name: file.name,
+      size: file.size,
+      type: file.type,
+    }));
+    
+    setUploadedFiles(prev => [...prev, ...newUploadedFiles]);
+  };
+
+  const removeFile = (fileId: string) => {
+    setUploadedFiles(prev => prev.filter(f => f.id !== fileId));
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    
+    const files = Array.from(e.dataTransfer.files);
+    processFiles(files);
+  };
+
+  const handleAttachClick = () => {
+    fileInputRef.current?.click();
+  };
+
   return (
-    <div className="border-t border-border bg-background/50 backdrop-blur-sm p-4 space-y-2">
+    <div 
+      className={cn(
+        "border-t border-border bg-background/50 backdrop-blur-sm p-4 space-y-2 transition-colors",
+        isDragging && "bg-primary/5 border-primary/50"
+      )}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept=".pdf,.csv,.xls,.xlsx,.json"
+        onChange={handleFileSelect}
+        className="hidden"
+      />
+
+      {/* Uploaded Files Preview */}
+      {uploadedFiles.length > 0 && (
+        <div className="flex flex-wrap gap-2 pb-2">
+          {uploadedFiles.map((file) => (
+            <div
+              key={file.id}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20"
+            >
+              <FileText className="w-4 h-4 text-primary" />
+              <div className="flex flex-col">
+                <span className="text-sm font-medium text-foreground truncate max-w-[150px]">
+                  {file.name}
+                </span>
+                <span className="text-[10px] text-muted-foreground">
+                  {formatFileSize(file.size)}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-5 w-5 hover:bg-destructive/20 hover:text-destructive"
+                onClick={() => removeFile(file.id)}
+              >
+                <X className="w-3 h-3" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Drag Overlay */}
+      {isDragging && (
+        <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-10 rounded-lg border-2 border-dashed border-primary/50">
+          <div className="flex flex-col items-center gap-2 text-primary">
+            <Upload className="w-8 h-8" />
+            <span className="text-sm font-medium">Drop your marketing report here</span>
+            <span className="text-xs text-muted-foreground">PDF, CSV, Excel, or JSON</span>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-end gap-3">
         {/* Attach Button */}
         <Button
           variant="ghost"
           size="icon"
-          className="shrink-0 h-10 w-10"
+          className="shrink-0 h-10 w-10 hover:bg-primary/10 hover:text-primary"
           disabled={disabled}
+          onClick={handleAttachClick}
+          title="Upload marketing report"
         >
           <Paperclip className="h-5 w-5" />
         </Button>
@@ -143,8 +279,8 @@ export function ChatInput({
         {/* Send Button */}
         <Button
           onClick={handleSend}
-          disabled={!input.trim() || disabled}
-          className="shrink-0 h-10 w-10 rounded-full"
+          disabled={(!input.trim() && uploadedFiles.length === 0) || disabled}
+          className="shrink-0 h-10 w-10 rounded-full bg-gradient-to-r from-primary to-accent hover:opacity-90"
           size="icon"
         >
           <Send className="h-5 w-5" />
@@ -159,10 +295,17 @@ export function ChatInput({
         </div>
       )}
 
-      {/* Disclaimer */}
-      <p className="text-xs text-muted-foreground text-center">
-        AI can make mistakes. Please verify important data.
-      </p>
+      {/* File Upload Hint */}
+      <div className="flex items-center justify-center gap-2">
+        <p className="text-xs text-muted-foreground text-center">
+          AI can make mistakes. Please verify important data.
+        </p>
+        <span className="text-xs text-muted-foreground">•</span>
+        <p className="text-xs text-muted-foreground flex items-center gap-1">
+          <Upload className="w-3 h-3" />
+          Drag & drop or click to upload reports
+        </p>
+      </div>
     </div>
   );
 }

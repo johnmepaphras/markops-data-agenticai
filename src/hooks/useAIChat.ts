@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { 
   Message, 
   Conversation, 
+  UploadedFile,
   generateMockResponse, 
   generateMessageId, 
   generateConversationId,
@@ -102,7 +103,7 @@ export function useAIChat() {
     }
   }, [conversations]);
 
-  const sendMessage = useCallback(async (content: string) => {
+  const sendMessage = useCallback(async (content: string, files?: UploadedFile[]) => {
     let conversationId = activeConversationId;
     
     // Create a new conversation if none exists
@@ -110,11 +111,21 @@ export function useAIChat() {
       conversationId = createNewConversation();
     }
 
+    // Build message content including file info
+    let messageContent = content;
+    if (files && files.length > 0) {
+      const fileNames = files.map(f => f.name).join(', ');
+      if (!content) {
+        messageContent = `I've uploaded a marketing report: ${fileNames}. Please analyze it.`;
+      }
+    }
+
     const userMessage: Message = {
       id: generateMessageId(),
       role: 'user',
-      content,
+      content: messageContent,
       timestamp: new Date().toISOString(),
+      attachments: files,
     };
 
     // Add user message and update conversation
@@ -122,7 +133,9 @@ export function useAIChat() {
       if (conv.id === conversationId) {
         // Update title if this is the first message
         const newTitle = conv.messages.length === 0 
-          ? content.slice(0, 50) + (content.length > 50 ? '...' : '')
+          ? (files && files.length > 0 
+              ? `Report Analysis: ${files[0].name.slice(0, 30)}...`
+              : messageContent.slice(0, 50) + (messageContent.length > 50 ? '...' : ''))
           : conv.title;
         
         return {
@@ -138,10 +151,14 @@ export function useAIChat() {
     // Simulate AI response with streaming
     setIsTyping(true);
     
-    // Generate response after a delay
-    await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 1000));
+    // Generate response after a delay (longer for file analysis)
+    const delay = files && files.length > 0 ? 2000 + Math.random() * 1000 : 1000 + Math.random() * 1000;
+    await new Promise(resolve => setTimeout(resolve, delay));
     
-    const richContent = generateMockResponse(content);
+    // Use file_upload intent if files were uploaded
+    const richContent = files && files.length > 0 
+      ? generateMockResponse('file_upload_analysis') 
+      : generateMockResponse(messageContent);
     const aiMessageId = generateMessageId();
     
     // Start "streaming" the response

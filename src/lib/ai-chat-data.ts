@@ -1,5 +1,12 @@
 // AI Chat Types and Mock Response Logic
 
+export interface UploadedFile {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -7,6 +14,7 @@ export interface Message {
   richContent?: RichContent;
   timestamp: string;
   feedback?: 'positive' | 'negative';
+  attachments?: UploadedFile[];
 }
 
 export interface RichContent {
@@ -68,10 +76,16 @@ export type QueryIntent =
   | 'report' 
   | 'alert' 
   | 'social' 
-  | 'general';
+  | 'general'
+  | 'file_upload';
 
 export function detectIntent(query: string): QueryIntent {
   const lowerQuery = query.toLowerCase();
+  
+  // Check for file upload analysis
+  if (lowerQuery.includes('file_upload_analysis') || lowerQuery.includes('uploaded') && (lowerQuery.includes('report') || lowerQuery.includes('file'))) {
+    return 'file_upload';
+  }
   
   if (lowerQuery.includes('compare') || lowerQuery.includes('vs') || lowerQuery.includes('versus')) {
     return 'comparison';
@@ -346,6 +360,46 @@ const mockResponses: Record<QueryIntent, (query: string) => RichContent> = {
     };
   },
   
+  file_upload: (query) => {
+    return {
+      text: `I've analyzed your uploaded marketing report. Here's what I found:`,
+      metrics: [
+        { label: 'Total Impressions', value: '1.2M', change: 24, trend: 'up' },
+        { label: 'Total Clicks', value: '48,350', change: 18, trend: 'up' },
+        { label: 'Avg. CTR', value: '4.03%', change: 12, trend: 'up' },
+        { label: 'Conversions', value: '2,847', change: 32, trend: 'up' },
+        { label: 'Total Spend', value: '$45,280', change: 8, trend: 'up' },
+        { label: 'CPA', value: '$15.90', change: -15, trend: 'down' },
+      ],
+      chartData: [
+        { name: 'Week 1', value: 580, previous: 420 },
+        { name: 'Week 2', value: 720, previous: 510 },
+        { name: 'Week 3', value: 890, previous: 580 },
+        { name: 'Week 4', value: 657, previous: 490 },
+      ],
+      table: {
+        headers: ['Campaign', 'Impressions', 'Clicks', 'CTR', 'Conversions', 'CPA'],
+        rows: [
+          ['Brand Awareness Q4', '425,000', '18,275', '4.30%', '1,024', '$12.80'],
+          ['Lead Gen - Enterprise', '312,500', '12,500', '4.00%', '847', '$14.20'],
+          ['Retargeting - Cart Abandon', '187,000', '9,350', '5.00%', '523', '$11.50'],
+          ['Product Launch - Beta', '275,500', '8,225', '2.99%', '453', '$24.30'],
+        ],
+      },
+      recommendations: [
+        '**Top Performer**: "Retargeting - Cart Abandon" has the best CTR at 5.00% and lowest CPA',
+        '**Optimization Needed**: "Product Launch - Beta" has lower CTR (2.99%) - consider refreshing creatives',
+        '**Budget Opportunity**: Brand Awareness is delivering strong results - consider increasing budget by 20%',
+        '**Trend Alert**: Overall conversions up 32% vs previous period - excellent growth trajectory',
+      ],
+      actions: [
+        { label: 'Generate Full Report', action: 'generate-report', variant: 'default' },
+        { label: 'View Campaign Details', action: 'view-campaigns', variant: 'outline' },
+        { label: 'Adjust Budgets', action: 'adjust-budget', variant: 'outline' },
+      ],
+    };
+  },
+
   general: (query) => {
     return {
       text: `I can help you with many things! Here's an overview of your marketing performance:`,

@@ -1,10 +1,22 @@
 import { format } from "date-fns";
-import { Sparkles, ThumbsUp, ThumbsDown, TrendingUp, TrendingDown, Minus, Pause, Pencil } from "lucide-react";
-import { Message, RichContent } from "@/lib/ai-chat-data";
+import { Sparkles, ThumbsUp, ThumbsDown, TrendingUp, TrendingDown, Minus, Pause, Pencil, FileText, FileSpreadsheet, File } from "lucide-react";
+import { Message, RichContent, UploadedFile } from "@/lib/ai-chat-data";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+
+const formatFileSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const getFileIcon = (fileName: string) => {
+  if (fileName.endsWith('.pdf')) return FileText;
+  if (fileName.endsWith('.csv') || fileName.endsWith('.xls') || fileName.endsWith('.xlsx')) return FileSpreadsheet;
+  return File;
+};
 import {
   BarChart,
   Bar,
@@ -45,6 +57,30 @@ export function ChatMessage({ message, onAction, onFeedback, isStreaming }: Chat
         {/* User message bubble */}
         {isUser && (
           <div className="p-4 rounded-2xl bg-primary text-primary-foreground rounded-br-md">
+            {/* Attached Files */}
+            {message.attachments && message.attachments.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-3 pb-3 border-b border-primary-foreground/20">
+                {message.attachments.map((file) => {
+                  const FileIcon = getFileIcon(file.name);
+                  return (
+                    <div
+                      key={file.id}
+                      className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary-foreground/20"
+                    >
+                      <FileIcon className="w-4 h-4" />
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium truncate max-w-[150px]">
+                          {file.name}
+                        </span>
+                        <span className="text-[10px] opacity-80">
+                          {formatFileSize(file.size)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <div className="text-sm leading-relaxed whitespace-pre-wrap">
               {message.content}
             </div>
