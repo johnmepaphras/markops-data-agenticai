@@ -20,6 +20,7 @@ import Alerts from "./pages/Alerts";
 import AIAssistant from "./pages/AIAssistant";
 import SettingsPage from "./pages/Settings";
 import Connectors from "./pages/Connectors";
+import Signup from "./pages/Signup";
 
 const queryClient = new QueryClient();
 
@@ -35,6 +36,7 @@ const App = () => (
             {/* Public Routes */}
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<Login />} />
+             <Route path="/signup" element={<Signup />} />
 
             {/* Protected Routes with App Layout */}
             <Route element={<AppLayout />}>

@@ -1,12 +1,12 @@
 import { useRef, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-  Sparkles, 
-  PanelLeftClose, 
-  PanelLeft, 
-  Download, 
+import {
+  Sparkles,
+  PanelLeftClose,
+  PanelLeft,
+  Download,
   Share2,
-  TrendingUp, 
+  TrendingUp,
   TrendingDown,
   ArrowLeft,
   Zap,
@@ -45,6 +45,7 @@ import {
   Pie,
   Cell,
 } from "recharts";
+import { AnalyticsService } from "@/services/analytics.service";
 
 // Quick suggestion chips shown above input
 const quickSuggestions = [
@@ -110,7 +111,7 @@ export default function AIAssistant() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeConversation?.messages, isTyping]);
 
-  const handleAction = (action: string) => {
+  const handleAction = (action: string, payload?: any) => {
     switch (action) {
       case "view-dashboard":
         navigate("/dashboard");
@@ -156,6 +157,9 @@ export default function AIAssistant() {
         break;
       case "compare":
         sendMessage("Compare Meta vs Google performance this month");
+        break;
+      case "analytics-result":
+        sendMessage(payload?.text || "Analytics result", payload?.richContent);
         break;
       case "get-recommendations":
         sendMessage("What should I do to improve my marketing performance?");
@@ -220,7 +224,7 @@ export default function AIAssistant() {
             >
               <ArrowLeft className="w-5 h-5" />
             </Button>
-            
+
             <Button
               variant="ghost"
               size="icon"
@@ -251,7 +255,7 @@ export default function AIAssistant() {
               </div>
             </div>
           </div>
-          
+
           {/* Quick Stats */}
           <div className="hidden xl:flex items-center gap-4">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-success/10 border border-success/20">
@@ -292,9 +296,12 @@ export default function AIAssistant() {
                   key={message.id}
                   message={message}
                   onAction={handleAction}
-                  onFeedback={provideFeedback}
+                  onFeedback={(id, feedback) =>
+                    provideFeedback(id, feedback === "up" ? "positive" : "negative")
+                  }
                   isStreaming={message.id === streamingMessageId}
                 />
+
               ))}
 
               {isTyping && !streamingMessageId && (
@@ -397,11 +404,10 @@ export default function AIAssistant() {
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] text-muted-foreground">{metric.label}</span>
                         <Badge
-                          className={`text-[10px] h-4 px-1.5 ${
-                            metric.trend === "up" 
-                              ? "bg-success/20 text-success border-success/30" 
+                          className={`text-[10px] h-4 px-1.5 ${metric.trend === "up"
+                              ? "bg-success/20 text-success border-success/30"
                               : "bg-destructive/20 text-destructive border-destructive/30"
-                          }`}
+                            }`}
                           variant="outline"
                         >
                           {metric.trend === "up" ? (
@@ -433,12 +439,12 @@ export default function AIAssistant() {
                       <AreaChart data={mockReportData.chartData}>
                         <defs>
                           <linearGradient id="spendGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4}/>
-                            <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                            <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4} />
+                            <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                           </linearGradient>
                           <linearGradient id="clicksGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="hsl(var(--accent))" stopOpacity={0.4}/>
-                            <stop offset="95%" stopColor="hsl(var(--accent))" stopOpacity={0}/>
+                            <stop offset="5%" stopColor="hsl(var(--accent))" stopOpacity={0.4} />
+                            <stop offset="95%" stopColor="hsl(var(--accent))" stopOpacity={0} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
@@ -524,8 +530,8 @@ export default function AIAssistant() {
                       {mockReportData.platformData.map((platform, idx) => (
                         <div key={idx} className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <div 
-                              className="w-2.5 h-2.5 rounded-full" 
+                            <div
+                              className="w-2.5 h-2.5 rounded-full"
                               style={{ backgroundColor: platform.color }}
                             />
                             <span className="text-xs font-medium">{platform.name}</span>

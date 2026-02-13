@@ -29,7 +29,7 @@ export function UserDropdown() {
   };
 
   // Get display values from authenticated user or fallback
-  const displayName = user?.name || "Guest";
+  const displayName = user?.name || "User";
   const displayCompany = user?.company || "";
   const displayEmail = user?.email || "";
   const displayAvatar = user?.avatar || displayName.split(" ").map(n => n[0]).join("").toUpperCase();

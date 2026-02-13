@@ -4,16 +4,20 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { AnalyticsService } from "@/services/analytics.service";
+import { mapAnalyticsToRichContent } from "@/lib/analytics-mapper";
 
 export interface UploadedFile {
   id: string;
   name: string;
   size: number;
   type: string;
+  file?: File;
 }
 
 interface ChatInputProps {
-  onSend: (message: string, files?: UploadedFile[]) => void;
+  onSend: (message: string, data?: any) => void;
   disabled?: boolean;
   placeholder?: string;
   maxLength?: number;
@@ -33,19 +37,27 @@ const formatFileSize = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-export function ChatInput({ 
-  onSend, 
-  disabled, 
+export function ChatInput({
+  onSend,
+  disabled,
   placeholder = "Ask about campaign performance or upload a report...",
-  maxLength = 2000 
+  maxLength = 2000
 }: ChatInputProps) {
   const [input, setInput] = useState("");
   const [isRecording, setIsRecording] = useState(false);
   const [recognition, setRecognition] = useState<any>(null);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [reportId, setReportId] = useState<number | null>(null);
+  const [metrics, setMetrics] = useState<string[]>([]);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [isComputing, setIsComputing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showComputePopup, setShowComputePopup] = useState(false);
+
 
   useEffect(() => {
     // Initialize speech recognition if available
@@ -75,15 +87,30 @@ export function ChatInput({
     }
   }, []);
 
-  const handleSend = () => {
-    if ((!input.trim() && uploadedFiles.length === 0) || disabled) return;
-    onSend(input.trim(), uploadedFiles.length > 0 ? uploadedFiles : undefined);
-    setInput("");
+
+
+const handleSend = async () => {
+  if (!uploadedFiles.length) return;
+
+  try {
+    const file = uploadedFiles[0].file!;
+    await AnalyticsService.uploadFile(file);
+
+    const reportsRes = await AnalyticsService.getReports();
+
+    onSend("File uploaded successfully. Select a report to compute metrics.", {
+      type: "reports",
+      reports: reportsRes.data.data || reportsRes.data,
+    });
+
     setUploadedFiles([]);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
-  };
+  } catch (e) {
+    console.error(e);
+  }
+};
+
+
+
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -109,7 +136,7 @@ export function ChatInput({
     if (value.length <= maxLength) {
       setInput(value);
     }
-    
+
     // Auto-resize
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -117,28 +144,29 @@ export function ChatInput({
     }
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
-    
-    processFiles(Array.from(files));
-    e.target.value = ''; // Reset input
-  };
-
   const processFiles = (files: File[]) => {
-    const validFiles = files.filter(file => 
-      ACCEPTED_FILE_TYPES.includes(file.type) || file.name.endsWith('.csv')
+    const validFiles = files.filter(
+      (file) =>
+        ACCEPTED_FILE_TYPES.includes(file.type) ||
+        file.name.endsWith(".csv")
     );
-    
-    const newUploadedFiles: UploadedFile[] = validFiles.map(file => ({
-      id: `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+
+    const mapped: UploadedFile[] = validFiles.map((file) => ({
+      id: `file_${Date.now()}_${Math.random().toString(36).slice(2)}`,
       name: file.name,
       size: file.size,
       type: file.type,
+      file,
     }));
-    
-    setUploadedFiles(prev => [...prev, ...newUploadedFiles]);
+
+    setUploadedFiles((prev) => [...prev, ...mapped]);
   };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) processFiles(Array.from(e.target.files));
+    e.target.value = "";
+  };
+
 
   const removeFile = (fileId: string) => {
     setUploadedFiles(prev => prev.filter(f => f.id !== fileId));
@@ -157,7 +185,7 @@ export function ChatInput({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    
+
     const files = Array.from(e.dataTransfer.files);
     processFiles(files);
   };
@@ -166,8 +194,55 @@ export function ChatInput({
     fileInputRef.current?.click();
   };
 
+//  const handleCompute = async () => {
+//     if (!selectedReport || metrics.length === 0 || !startDate || !endDate)
+//       return;
+
+//     try {
+//       setIsComputing(true);
+
+//       const reportId = selectedReport.id;
+
+//       await AnalyticsService.getReportById(reportId);
+
+//       const computeRes = await AnalyticsService.computeMetrics({
+//         source_type: "file",
+//         source_id: reportId,
+//         metrics,
+//         filters: {
+//           start_date: startDate,
+//           end_date: endDate,
+//         },
+//       });
+
+//       const requestId = computeRes.data.analytics_request_id ;
+
+//       let result;
+//       for (let i = 0; i < 10; i++) {
+//         await new Promise((r) => setTimeout(r, 2000));
+//         const res = await AnalyticsService.getComputedData(requestId);
+//         if (res.data.status === "completed") {
+//           result = res.data;
+//           break;
+//         }
+//       }
+
+//       if (result?.data) {
+//         const richContent = mapAnalyticsToRichContent(result.data);
+//         onSend(
+//           "Here’s a detailed performance analysis based on your uploaded report:",
+//           richContent
+//         );
+//       }
+//     } catch (e) {
+//       console.error(e);
+//     } finally {
+//       setIsComputing(false);
+//     }
+//   };
+
   return (
-    <div 
+    <div
       className={cn(
         "border-t border-border bg-background/50 backdrop-blur-sm p-4 space-y-2 transition-colors",
         isDragging && "bg-primary/5 border-primary/50"
@@ -185,7 +260,7 @@ export function ChatInput({
         onChange={handleFileSelect}
         className="hidden"
       />
-
+      {uploadProgress !== null && <Progress value={uploadProgress} />}
       {/* Uploaded Files Preview */}
       {uploadedFiles.length > 0 && (
         <div className="flex flex-wrap gap-2 pb-2">
@@ -225,8 +300,9 @@ export function ChatInput({
             <span className="text-xs text-muted-foreground">PDF, CSV, Excel, or JSON</span>
           </div>
         </div>
-      )}
+      )} 
 
+   
       <div className="flex items-end gap-3">
         {/* Attach Button */}
         <Button
@@ -269,7 +345,7 @@ export function ChatInput({
             className="min-h-[44px] max-h-[150px] resize-none pr-20 py-3"
             rows={1}
           />
-          
+
           {/* Character Counter */}
           <div className="absolute bottom-2 right-2 text-xs text-muted-foreground">
             {input.length}/{maxLength}
@@ -307,8 +383,11 @@ export function ChatInput({
         </p>
       </div>
     </div>
+    
   );
 }
+
+
 
 // Extend Window interface for speech recognition
 declare global {

@@ -9,23 +9,85 @@ export interface UploadedFile {
 
 export interface Message {
   id: string;
-  role: 'user' | 'assistant' | 'system';
+  role: "user" | "assistant" | "system";
   content: string;
-  richContent?: RichContent;
   timestamp: string;
-  feedback?: 'positive' | 'negative';
+  richContent?: RichContent;
+  feedback?: "positive" | "negative";
   attachments?: UploadedFile[];
 }
 
+export interface ReportItem {
+  id: number;
+  filename: string;
+  uploaded_at: string;
+  report_type: string;
+  row_data: {
+    blob_url: string;
+    size: number;
+  };
+}
+
 export interface RichContent {
-  text: string;
+  text?: string;
   metrics?: MetricData[];
   chartData?: ChartDataPoint[];
   actions?: ActionButton[];
   comparison?: ComparisonData;
   recommendations?: string[];
   table?: TableData;
+  fullReport?: FullReportData;
+  campaigns?: CampaignDetails[];
 }
+
+export interface FullReportData {
+  summary: {
+    period: string;
+    totalSpend: string;
+    totalImpressions: string;
+    totalConversions: string;
+    roas: string;
+    totalClicks?: string;
+    avgCTR?: string;
+    avgCPA?: string;
+  };
+  performanceByWeek: {
+    week: string;
+    spend: number;
+    conversions: number;
+    cpa: number;
+  }[];
+  channelBreakdown: {
+    name: string;
+    value: number;
+    color: string;
+  }[];
+  topPerformers: {
+    campaign: string;
+    spend: string;
+    conversions: number;
+    cpa: string;
+    roas: string;
+  }[];
+}
+
+
+export interface CampaignDetails {
+  name: string;
+  status: 'Active' | 'Paused';
+  platform: string;
+  budget: string;
+  spent: string;
+  impressions: string;
+  clicks: string;
+  ctr: string;
+  conversions: number;
+  cpa: string;
+  roas: string;
+  trend: 'up' | 'down' | 'neutral';
+}
+
+
 
 export interface MetricData {
   label: string;

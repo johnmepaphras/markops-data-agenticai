@@ -70,7 +70,7 @@ export function QuickActionsFAB() {
       </div>
 
       {/* Main FAB button */}
-      <Button
+      {/* <Button
         size="icon"
         className={cn(
           "w-14 h-14 rounded-full shadow-xl transition-all duration-300",
@@ -85,7 +85,7 @@ export function QuickActionsFAB() {
         ) : (
           <Plus className="w-6 h-6" />
         )}
-      </Button>
+      </Button> */}
 
       {/* Backdrop */}
       {isOpen && (
