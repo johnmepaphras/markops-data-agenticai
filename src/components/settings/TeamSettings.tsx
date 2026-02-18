@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,38 +35,136 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Users, Plus, MoreHorizontal, Mail, Trash2, Shield, Check, X } from "lucide-react";
-import { TeamMember } from "@/lib/settings-data";
 import { toast } from "sonner";
+import { AccessProfile, AccessProfileService } from "@/services/access-profile.service";
+import { User, UserManagementService } from "@/services/user-management.service";
 
+// Compatibility interface for existing prop structure
+// In a full refactor, we would update the parent to pass nothing and fetch here,
+// or update parent to pass real users.
 interface TeamSettingsProps {
-  members: TeamMember[];
+  members: any[]; // User data is now fetched internally, invalidating this prop
   onInvite: (email: string, role: string) => void;
   onRemove: (id: string) => void;
   onChangeRole: (id: string, role: string) => void;
 }
 
-export function TeamSettings({ members, onInvite, onRemove, onChangeRole }: TeamSettingsProps) {
+// Sub-component to fetch and display profiles for a specific user
+function UserProfilesDisplay({ userId }: { userId: string }) {
+  const [profiles, setProfiles] = useState<AccessProfile[]>([]);
+
+  useEffect(() => {
+    // Only fetch if it looks like a real ID (not our mock "user-..." IDs from invites)
+    // In a real app, you'd fetch for everyone.
+    // if (userId.startsWith("user-")) return; // Removed restriction for real API
+
+    AccessProfileService.getUserProfiles(userId)
+      .then(data => {
+        // Handle potential array wrapping or error structure mentioned by user
+        if (Array.isArray(data)) {
+          setProfiles(data);
+        } else if ((data as any).detail) {
+          // ignore error detail
+          setProfiles([]);
+        }
+      })
+      .catch(err => {
+        // silently fail for UI noise
+        // console.debug("Failed to fetch profiles for user", userId, err);
+      });
+  }, [userId]);
+
+  if (profiles.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap gap-1">
+      {profiles.map(p => (
+        <Badge key={p.id} variant="secondary" className="text-[10px] h-5 px-1 bg-blue-100 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300">
+          {p.name}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
+export function TeamSettings({ members: propMembers, onInvite, onRemove, onChangeRole }: TeamSettingsProps) {
+  const [users, setUsers] = useState<User[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(true);
+
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("member");
 
-  const getRoleBadge = (role: string) => {
-    const variants: Record<string, { variant: "default" | "secondary" | "outline"; label: string }> = {
-      admin: { variant: "default", label: "Admin" },
-      manager: { variant: "secondary", label: "Manager" },
-      member: { variant: "outline", label: "Member" },
-      viewer: { variant: "outline", label: "Viewer" },
-    };
-    const config = variants[role] || variants.member;
-    return <Badge variant={config.variant}>{config.label}</Badge>;
+  // Profile Assignment State
+  const [assignProfileOpen, setAssignProfileOpen] = useState(false);
+  const [selectedUserForProfile, setSelectedUserForProfile] = useState<string | null>(null);
+  const [selectedProfile, setSelectedProfile] = useState<string>("");
+  const [availableProfiles, setAvailableProfiles] = useState<AccessProfile[]>([]);
+  const [assignmentLoading, setAssignmentLoading] = useState(false);
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    setLoadingUsers(true);
+    try {
+      const data = await UserManagementService.getAllUsers();
+      setUsers(data);
+    } catch (error) {
+      console.error("Failed to fetch users", error);
+      toast.error("Failed to load team members");
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  const fetchProfiles = async () => {
+    try {
+      const data = await AccessProfileService.getProfiles();
+      setAvailableProfiles(data);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load profiles");
+    }
+  };
+
+  const openAssignProfile = (userId: string) => {
+    setSelectedUserForProfile(userId);
+    setAssignProfileOpen(true);
+    fetchProfiles();
+  };
+
+  const handleAssignProfile = async () => {
+    if (!selectedUserForProfile || !selectedProfile) return;
+
+    setAssignmentLoading(true);
+    try {
+      await AccessProfileService.assignProfileToUser(selectedUserForProfile, selectedProfile);
+      toast.success("Profile assigned successfully");
+      setAssignProfileOpen(false);
+      setSelectedProfile("");
+      setSelectedUserForProfile(null);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to assign profile");
+    } finally {
+      setAssignmentLoading(false);
+    }
+  };
+
+  const getRoleBadge = (user: User) => {
+    if (user.is_superuser) return <Badge variant="default">Admin</Badge>;
+    return <Badge variant="outline">Member</Badge>;
   };
 
   const getInitials = (name: string) => {
-    return name
+    return (name || "U")
       .split(" ")
       .map((n) => n[0])
       .join("")
-      .toUpperCase();
+      .toUpperCase()
+      .slice(0, 2);
   };
 
   const handleInvite = () => {
@@ -87,6 +185,7 @@ export function TeamSettings({ members, onInvite, onRemove, onChangeRole }: Team
     { feature: "Schedule posts", admin: true, manager: true, member: true, viewer: false },
     { feature: "Manage team", admin: true, manager: false, member: false, viewer: false },
     { feature: "Billing & settings", admin: true, manager: false, member: false, viewer: false },
+    { feature: "Access Profiles", admin: true, manager: false, member: false, viewer: false },
   ];
 
   const renderPermission = (value: boolean | string) => {
@@ -118,29 +217,43 @@ export function TeamSettings({ members, onInvite, onRemove, onChangeRole }: Team
               <TableRow>
                 <TableHead>Member</TableHead>
                 <TableHead>Role</TableHead>
-                <TableHead>Last Active</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {members.map((member) => (
+              {loadingUsers ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center py-4">Loading users...</TableCell>
+                </TableRow>
+              ) : users.map((member) => (
                 <TableRow key={member.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <Avatar className="h-8 w-8">
-                        <AvatarImage src={member.avatar} />
+                        {/* <AvatarImage src={member.avatar} /> */}
                         <AvatarFallback className="text-xs">
-                          {getInitials(member.name)}
+                          {getInitials(member.full_name || member.email)}
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <p className="font-medium">{member.name}</p>
+                        <p className="font-medium">{member.full_name || "User"}</p>
                         <p className="text-xs text-muted-foreground">{member.email}</p>
+                        {/* Display Assigned Profiles */}
+                        <div className="flex gap-1 mt-1">
+                          <UserProfilesDisplay userId={member.id} />
+                        </div>
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell>{getRoleBadge(member.role)}</TableCell>
-                  <TableCell className="text-muted-foreground">{member.lastActive}</TableCell>
+                  <TableCell>{getRoleBadge(member)}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {member.is_active ? (
+                      <Badge variant="secondary" className="text-[10px] bg-green-100 text-green-700">Active</Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-[10px]">Inactive</Badge>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -149,25 +262,9 @@ export function TeamSettings({ members, onInvite, onRemove, onChangeRole }: Team
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onChangeRole(member.id, 'admin')}>
+                        <DropdownMenuItem onClick={() => openAssignProfile(member.id)}>
                           <Shield className="w-4 h-4 mr-2" />
-                          Make Admin
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => onChangeRole(member.id, 'manager')}>
-                          Make Manager
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => onChangeRole(member.id, 'member')}>
-                          Make Member
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => onChangeRole(member.id, 'viewer')}>
-                          Make Viewer
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => onRemove(member.id)}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 className="w-4 h-4 mr-2" />
-                          Remove
+                          Assign Profile
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -273,6 +370,44 @@ export function TeamSettings({ members, onInvite, onRemove, onChangeRole }: Team
             <Button onClick={handleInvite} disabled={!inviteEmail}>
               <Mail className="w-4 h-4 mr-2" />
               Send Invite
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* Assign Profile Dialog */}
+      <Dialog open={assignProfileOpen} onOpenChange={setAssignProfileOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Access Profile</DialogTitle>
+            <DialogDescription>
+              Select an access profile to assign to this user.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Select Profile</Label>
+              <Select value={selectedProfile} onValueChange={setSelectedProfile}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a profile" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableProfiles.map((profile) => (
+                    <SelectItem key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignProfileOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAssignProfile} disabled={!selectedProfile || assignmentLoading}>
+              {assignmentLoading ? "Assigning..." : "Assign Profile"}
             </Button>
           </DialogFooter>
         </DialogContent>

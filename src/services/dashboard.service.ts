@@ -1,0 +1,35 @@
+import api from "./api";
+
+export const DashboardService = {
+  getDashboard(params: {
+    source_type: string;
+    start_date: string;
+    end_date: string;
+  }) {
+    return api.get("/analytics/dashboard", { params });
+  },
+
+  getCampaignFilters() {
+    return api.get("/analytics/filters");
+  },
+
+  getCampaigns(params: {
+    start_date: string;
+    end_date: string;
+    sort_by?: string;
+    order?: string;
+  }) {
+    return api.get("/analytics/campaigns", { params });
+  },
+
+  getCampaignDetails(
+    campaign_id: string,
+    start_date: string,
+    end_date: string
+  ) {
+    return api.get(
+      `/analytics/campaign/${campaign_id}/${start_date}/${end_date}`
+    );
+  },
+
+};

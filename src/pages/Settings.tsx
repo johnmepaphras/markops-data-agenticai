@@ -15,6 +15,7 @@ import { WorkspaceSettings } from "@/components/settings/WorkspaceSettings";
 import { SecuritySettings } from "@/components/settings/SecuritySettings";
 import { BillingSettings } from "@/components/settings/BillingSettings";
 import { AdvancedSettings } from "@/components/settings/AdvancedSettings";
+import { AccessProfileSettings } from "@/components/settings/AccessProfileSettings";
 import { ClientAccessSettings } from "@/components/settings/ClientAccessSettings";
 import { useAuth } from "@/lib/auth-context";
 
@@ -36,7 +37,7 @@ import {
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState("profile");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  
+
   // State for all settings
   const [profile, setProfile] = useState<UserProfile>(mockUserProfile);
   const [preferences, setPreferences] = useState<AppPreferences>(mockAppPreferences);
@@ -117,7 +118,7 @@ export default function SettingsPage() {
   const renderContent = () => {
     switch (activeSection) {
       case "profile":
-        return <ProfileSettings profile={profile} onSave={setProfile} />;
+        return <ProfileSettings />;
       case "appearance":
         return <AppearanceSettings preferences={preferences} onSave={setPreferences} />;
       case "notifications":
@@ -140,10 +141,12 @@ export default function SettingsPage() {
             onChangeRole={handleChangeRole}
           />
         );
+      case "access-profiles":
+        return <AccessProfileSettings />;
       case "client-access":
         return <ClientAccessSettings />;
       case "workspace":
-        return <WorkspaceSettings workspace={workspace} onSave={setWorkspace} />;
+        return <WorkspaceSettings />;
       case "security":
         return (
           <SecuritySettings
@@ -158,7 +161,7 @@ export default function SettingsPage() {
       case "advanced":
         return <AdvancedSettings />;
       default:
-        return <ProfileSettings profile={profile} onSave={setProfile} />;
+        return <ProfileSettings />;
     }
   };
 
@@ -170,7 +173,7 @@ export default function SettingsPage() {
           <h1 className="text-2xl font-bold text-foreground">Settings</h1>
           <p className="text-muted-foreground">Manage your account and preferences</p>
         </div>
-        
+
         {/* Mobile Nav Toggle */}
         <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
           <SheetTrigger asChild>

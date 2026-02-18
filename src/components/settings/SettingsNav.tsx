@@ -22,16 +22,17 @@ interface SettingsNavProps {
 }
 
 const navItems = [
-  { id: 'profile', label: 'Profile', icon: User, adminOnly: false },
-  { id: 'appearance', label: 'Appearance', icon: Palette, adminOnly: false },
-  { id: 'notifications', label: 'Notifications', icon: Bell, adminOnly: false },
-  { id: 'integrations', label: 'Integrations', icon: Plug, adminOnly: true },
-  { id: 'team', label: 'Team & Access', icon: Users, adminOnly: true },
-  { id: 'client-access', label: 'Client Access', icon: Eye, adminOnly: true, highlight: true },
-  { id: 'workspace', label: 'Workspace', icon: Building2, adminOnly: true },
-  { id: 'security', label: 'Security', icon: Shield, adminOnly: false },
-  { id: 'billing', label: 'Billing', icon: CreditCard, adminOnly: true },
-  { id: 'advanced', label: 'Advanced', icon: Settings, adminOnly: true },
+  { id: 'profile', label: 'Profile', icon: User, adminOnly: false, superOnly: false },
+  { id: 'appearance', label: 'Appearance', icon: Palette, adminOnly: false, superOnly: false },
+  { id: 'notifications', label: 'Notifications', icon: Bell, adminOnly: false, superOnly: false },
+  { id: 'integrations', label: 'Integrations', icon: Plug, adminOnly: true, superOnly: false },
+  { id: 'team', label: 'Team & Access', icon: Users, adminOnly: true, superOnly: true },
+  { id: 'access-profiles', label: 'Access Profiles', icon: Shield, adminOnly: true, superOnly: true },
+  { id: 'client-access', label: 'Client Access', icon: Eye, adminOnly: true, superOnly: false, highlight: true },
+  { id: 'workspace', label: 'Workspace', icon: Building2, adminOnly: true, superOnly: false },
+  { id: 'security', label: 'Security', icon: Shield, adminOnly: false, superOnly: false },
+  { id: 'billing', label: 'Billing', icon: CreditCard, adminOnly: true, superOnly: false },
+  { id: 'advanced', label: 'Advanced', icon: Settings, adminOnly: true, superOnly: false },
 ];
 
 export function SettingsNav({ activeSection, onSectionChange }: SettingsNavProps) {
@@ -39,8 +40,10 @@ export function SettingsNav({ activeSection, onSectionChange }: SettingsNavProps
   const isAdmin = user?.role === "admin";
   const isManager = user?.role === "manager";
   const canAccessAdminSettings = isAdmin || isManager;
+  const isSuperUser = user?.is_superuser;
 
   const filteredItems = navItems.filter((item) => {
+    if (item.superOnly && !isSuperUser) return false;
     if (item.adminOnly && !canAccessAdminSettings) return false;
     return true;
   });
@@ -51,7 +54,7 @@ export function SettingsNav({ activeSection, onSectionChange }: SettingsNavProps
         {filteredItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeSection === item.id;
-          
+
           return (
             <Button
               key={item.id}
