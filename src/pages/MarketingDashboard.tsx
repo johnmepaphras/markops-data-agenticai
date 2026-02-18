@@ -48,6 +48,8 @@ import { useAuth } from "@/lib/auth-context";
 import { DashboardCustomizer } from "@/components/dashboard/DashboardCustomizer";
 import { mockDashboardViews, DashboardView } from "@/lib/dashboard-config";
 import { useClientAccess, CLIENT_VISIBLE_METRICS } from "@/lib/client-access-config";
+import { DashboardService } from "@/services/dashboard.service";
+
 
 const weeklyPerformanceData = [
   { name: "Week 1", value: 180 },
@@ -100,6 +102,11 @@ export default function MarketingDashboard() {
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [currentView, setCurrentView] = useState<DashboardView>(mockDashboardViews[0]);
   const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
+  const [startDate, setStartDate] = useState("2024-04-01");
+const [endDate, setEndDate] = useState("2024-06-10");
+const [dashboardData, setDashboardData] = useState<any>(null);
+const [chartData, setChartData] = useState<any[]>([]);
+
   const navigate = useNavigate();
   const { user } = useAuth();
   const { getConfigForClient } = useClientAccess();
@@ -109,22 +116,22 @@ export default function MarketingDashboard() {
   const clientConfig = isClient && user ? getConfigForClient(user.id) : null;
 
   // Calculate totals from campaigns
-  const totalSpend = mockCampaigns.reduce((sum, c) => sum + c.spent, 0);
+ 
   const totalBudget = mockCampaigns.reduce((sum, c) => sum + c.budget, 0);
-  const totalLeads = mockCampaigns.reduce((sum, c) => sum + c.conversions, 0);
+ 
   const totalClicks = mockCampaigns.reduce((sum, c) => sum + c.clicks, 0);
   const totalImpressions = mockCampaigns.reduce((sum, c) => sum + c.impressions, 0);
-  const avgCPC = totalSpend / totalClicks;
-  const avgCPA = totalSpend / totalLeads;
-  const conversionRate = (totalLeads / totalClicks) * 100;
-  const ctr = (totalClicks / totalImpressions) * 100;
-  const roas = (totalLeads * 150) / totalSpend; // Assuming $150 per lead value
-  const activeCampaigns = mockCampaigns.filter(c => c.status === "active").length;
+
+
+  // useEffect(() => {
+  //   const timer = setTimeout(() => setIsLoading(false), 800);
+  //   return () => clearTimeout(timer);
+  // }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 800);
-    return () => clearTimeout(timer);
-  }, []);
+  loadDashboard();
+}, []);
+
 
   const handleSaveView = (view: DashboardView) => {
     setSavedViews((prev) => {
@@ -173,20 +180,86 @@ export default function MarketingDashboard() {
   };
 
   // All available KPI data
-  const allKpiData: Record<string, { title: string; value: string; change?: number; badge?: string }> = {
-    total_spend: { title: "Total Spend", value: formatCurrency(totalSpend), change: 12.5 },
-    total_budget: { title: "Total Budget", value: formatCurrency(totalBudget), change: 5.0 },
-    total_leads: { title: "Total Leads", value: totalLeads.toLocaleString(), change: 8.2 },
-    conversion_rate: { title: "Conversion Rate", value: `${conversionRate.toFixed(1)}%`, change: 3.1 },
-    cpc: { title: "Cost Per Click", value: `$${avgCPC.toFixed(2)}`, change: -2.1 },
-    cpa: { title: "Cost Per Acquisition", value: `$${avgCPA.toFixed(2)}`, change: -4.5 },
-    roas: { title: "ROAS", value: `${roas.toFixed(1)}x`, change: 15.3 },
-    ctr: { title: "Click-Through Rate", value: `${ctr.toFixed(2)}%`, change: 1.8 },
-    impressions: { title: "Impressions", value: totalImpressions.toLocaleString(), change: 22.4 },
-    clicks: { title: "Clicks", value: totalClicks.toLocaleString(), change: 9.7 },
-    conversions: { title: "Conversions", value: totalLeads.toLocaleString(), change: 8.2 },
-    active_campaigns: { title: "Active Campaigns", value: activeCampaigns.toString(), badge: "Active" },
-  };
+  // const allKpiData: Record<string, { title: string; value: string; change?: number; badge?: string }> = {
+  //   total_spend: { title: "Total Spend", value: formatCurrency(totalSpend), change: 12.5 },
+  //   total_budget: { title: "Total Budget", value: formatCurrency(totalBudget), change: 5.0 },
+  //   total_leads: { title: "Total Leads", value: totalLeads.toLocaleString(), change: 8.2 },
+  //   conversion_rate: { title: "Conversion Rate", value: `${conversionRate.toFixed(1)}%`, change: 3.1 },
+  //   cpc: { title: "Cost Per Click", value: `$${avgCPC.toFixed(2)}`, change: -2.1 },
+  //   cpa: { title: "Cost Per Acquisition", value: `$${avgCPA.toFixed(2)}`, change: -4.5 },
+  //   roas: { title: "ROAS", value: `${roas.toFixed(1)}x`, change: 15.3 },
+  //   ctr: { title: "Click-Through Rate", value: `${ctr.toFixed(2)}%`, change: 1.8 },
+  //   impressions: { title: "Impressions", value: totalImpressions.toLocaleString(), change: 22.4 },
+  //   clicks: { title: "Clicks", value: totalClicks.toLocaleString(), change: 9.7 },
+  //   conversions: { title: "Conversions", value: totalLeads.toLocaleString(), change: 8.2 },
+  //   active_campaigns: { title: "Active Campaigns", value: activeCampaigns.toString(), badge: "Active" },
+  // };
+
+
+
+
+  const loadDashboard = async () => {
+  try {
+    setIsLoading(true);
+
+    const res = await DashboardService.getDashboard({
+      source_type: "google_analytics",
+      start_date: startDate,
+      end_date: endDate,
+    });
+
+    const data = res.data;
+    setDashboardData(data);
+
+    const lineGraph = data.graphs.find(
+      (g: any) => g.graph_type === "line"
+    );
+
+    if (lineGraph) {
+      const formatted = lineGraph.graph_data.x.map(
+        (date: string, i: number) => ({
+          name: date,
+          value: lineGraph.graph_data.y[i],
+        })
+      );
+
+      setChartData(formatted);
+    }
+  } catch (err) {
+    console.error("Dashboard load failed", err);
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+const getMetric = (name: string) =>
+  dashboardData?.metrics?.find((m: any) => m.metric_name === name)
+    ?.metric_value ?? 0;
+
+const totalSpend = getMetric("total_spend");
+const totalLeads = getMetric("total_leads");
+const avgCPC = getMetric("cost_per_click");
+const activeCampaigns = getMetric("active_campaigns");
+
+const allKpiData = {
+  total_spend: {
+    title: "Total Spend",
+    value: formatCurrency(totalSpend),
+  },
+  total_leads: {
+    title: "Total Leads",
+    value: totalLeads.toLocaleString(),
+  },
+  cpc: {
+    title: "Cost Per Click",
+    value: `$${Number(avgCPC).toFixed(2)}`,
+  },
+  active_campaigns: {
+    title: "Active Campaigns",
+    value: activeCampaigns.toString(),
+    badge: "Active",
+  },
+};
 
   // Determine which KPI cards to show
   let kpiCards: Array<{ id: string; title: string; value: string; change?: number; badge?: string; icon: React.ElementType }>;
@@ -213,12 +286,32 @@ export default function MarketingDashboard() {
     ].filter((kpi) => kpiWidgets.some((w) => w.id === kpi.id));
   }
 
+
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Marketing Overview</h1>
+          <div className="flex items-center gap-2">
+  <input
+    type="date"
+    value={startDate}
+    onChange={(e) => setStartDate(e.target.value)}
+    className="border rounded px-2 py-1 text-sm"
+  />
+
+  <input
+    type="date"
+    value={endDate}
+    onChange={(e) => setEndDate(e.target.value)}
+    className="border rounded px-2 py-1 text-sm"
+  />
+
+  <Button onClick={loadDashboard}>Apply</Button>
+</div>
+
           <p className="text-muted-foreground">
             {isClient 
               ? "Performance summary for your marketing campaigns."
@@ -348,7 +441,7 @@ export default function MarketingDashboard() {
                   <div className="h-[300px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
-                        data={weeklyPerformanceData}
+                       data={chartData}
                         margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
                       >
                         <CartesianGrid 

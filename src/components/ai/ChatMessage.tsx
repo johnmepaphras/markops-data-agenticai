@@ -3,6 +3,17 @@ import { Button } from "@/components/ui/button";
 import { FileText, X, Trash2 } from "lucide-react";
 import { AnalyticsService } from "@/services/analytics.service";
 import { mapAnalyticsToRichContent } from "@/lib/analytics-mapper";
+import {
+  LineChart,
+  Line,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  BarChart,
+  Bar
+} from "recharts";
 
 
 interface ChatMessageProps {
@@ -24,6 +35,7 @@ export function ChatMessage({
   const [showPopup, setShowPopup] = useState(false);
   const [reports, setReports] = useState<any[]>(message.attachments?.reports || []);
   const [computedMetrics, setComputedMetrics] = useState<any[]>([]);
+    const [analyticsData, setAnalyticsData] = useState<any>(null);
 
 
   console.log("CHAT MESSAGE DATA:", message);
@@ -36,6 +48,10 @@ export function ChatMessage({
       setReports(message.attachments.reports);
     }
   }, [message.attachments?.reports]);
+   useEffect(() => {
+    const saved = localStorage.getItem("computed-analytics");
+    if (saved) setAnalyticsData(JSON.parse(saved));
+  }, []);
 
 
   const handleReportClick = (report: any) => {
@@ -63,23 +79,27 @@ export function ChatMessage({
       });
 
       const requestId = computeRes.data.analytics_request_id;
-      for (let i = 0; i < 10; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
 
         const res = await AnalyticsService.getComputedData(requestId);
+if (res.data.status === "COMPLETED") {
+console.log("dgdg",res.data)
+          setAnalyticsData(res.data);
 
-        if (res.data.status === "COMPLETED") {
-          const metricsResult = res.data.metrics;
-          setComputedMetrics(metricsResult);
-          onAction?.("metrics-computed", {
-            reportName: selectedReport.filename,
-            metrics: metricsResult,
-          });
+          localStorage.setItem(
+            "computed-analytics",
+            JSON.stringify(res.data)
+          );
+
+          onAction?.("metrics-computed", res.data);
+
           break;
         }
       }
 
       setSelectedReport(null);
+
     } catch (err) {
       console.error(err);
     } finally {
@@ -87,6 +107,24 @@ export function ChatMessage({
     }
   };
 
+  if (!message) return null;
+
+  /* ---------------- Graphs ---------------- */
+
+  const histogramGraph = analyticsData?.graphs?.find(g => g.type === "histogram");
+  const lineGraph = analyticsData?.graphs?.find(g => g.type === "line");
+
+  const histogramData =
+    histogramGraph?.data?.bins?.map((bin: number, i: number) => ({
+      bin: bin.toFixed(1),
+      count: histogramGraph.data.counts[i]
+    })) || [];
+
+  const lineData =
+    lineGraph?.data?.x?.map((date: string, i: number) => ({
+      date,
+      value: lineGraph.data.y[i]
+    })) || [];
   const handleDownload = async (id: number, filename: string) => {
     try {
       const response = await AnalyticsService.getReportById(id);
@@ -184,37 +222,61 @@ export function ChatMessage({
             </div>
           )}
 
-        {computedMetrics.length > 0 && (
-          <div className="mt-4 border rounded-xl overflow-hidden bg-white shadow-sm">
-            <div className="bg-gray-100 px-4 py-2 text-sm font-semibold">
+     {analyticsData?.metrics?.length > 0 && (
+          <div className="border rounded-xl bg-white overflow-hidden">
+            <div className="bg-gray-100 px-4 py-2 font-semibold">
               Computed Metrics
             </div>
 
             <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-gray-50">
-                  <th className="text-left px-4 py-2 font-medium text-gray-600">
-                    Metric
-                  </th>
-                  <th className="text-right px-4 py-2 font-medium text-gray-600">
-                    Value
-                  </th>
-                </tr>
-              </thead>
-
               <tbody>
-                {computedMetrics.map((metric: any) => (
-                  <tr key={metric.name} className="border-b last:border-0">
+                {analyticsData.metrics.map((m: any) => (
+                  <tr key={m.name} className="border-b last:border-0">
                     <td className="px-4 py-2 capitalize">
-                      {metric.name.replace("_", " ")}
+                      {m.name.replaceAll("_", " ")}
                     </td>
                     <td className="px-4 py-2 text-right font-semibold">
-                      {Number(metric.value).toFixed(2)}
+                      {Number(m.value).toFixed(2)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* ---------------- GRAPHS ---------------- */}
+        {analyticsData?.graphs?.length > 0 && (
+          <div className="grid grid-cols-2 gap-4">
+
+            {/* HISTOGRAM */}
+            <div className="border rounded-xl p-3">
+              <div className="text-sm font-semibold mb-2">Histogram</div>
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={histogramData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="bin" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="count" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* LINE CHART */}
+            <div className="border rounded-xl p-3">
+              <div className="text-sm font-semibold mb-2">Trend</div>
+              <ResponsiveContainer width="100%" height={220}>
+                <LineChart data={lineData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="value" strokeWidth={2} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+
           </div>
         )}
       </div>

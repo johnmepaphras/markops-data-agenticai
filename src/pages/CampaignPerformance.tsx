@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { MetricCardsGridSkeleton, ChartSkeleton, TableSkeleton, AlertListSkeleton } from "@/components/ui/loading-skeletons";
 import { NoCampaignsEmptyState } from "@/components/ui/empty-states";
 import { ErrorBanner } from "@/components/ui/error-states";
+import { DashboardService } from "@/services/dashboard.service";
 import {
   Select,
   SelectContent,
@@ -34,19 +35,26 @@ export default function CampaignPerformance() {
   const [selectedCampaign, setSelectedCampaign] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [filters, setFilters] = useState<any[]>([]);
+const todayString = () => new Date().toISOString().split("T")[0];
+const [startDate, setStartDate] = useState(todayString());
+const [endDate, setEndDate] = useState(todayString());
+
+
   const { toast } = useToast();
   
   const data = useMemo(() => getCampaignData(dateRange, platform), [dateRange, platform]);
   
   // Simulate initial loading
-  useEffect(() => {
-    setIsLoading(true);
-    setError(null);
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 1200);
-    return () => clearTimeout(timer);
-  }, [dateRange, platform, selectedCampaign]);
+  // useEffect(() => {
+  //   setIsLoading(true);
+  //   setError(null);
+  //   const timer = setTimeout(() => {
+  //     setIsLoading(false);
+  //   }, 1200);
+  //   return () => clearTimeout(timer);
+  // }, [dateRange, platform, selectedCampaign]);
   
   const handleCardClick = (metric: string) => {
     toast({
@@ -78,6 +86,52 @@ export default function CampaignPerformance() {
     setTimeout(() => setIsLoading(false), 1200);
   };
 
+const loadFilters = async () => {
+  try {
+    const res = await DashboardService.getCampaignFilters();
+    setFilters(res.data || []);
+  } catch {
+    console.log("filters api failed");
+  }
+};
+
+
+const loadCampaigns = async (sDate?: string, eDate?: string) => {
+  try {
+    setIsLoading(true);
+
+    const params: any = {
+      sort_by: "spend",
+      order: "desc",
+    };
+
+    if (sDate && eDate) {
+      params.start_date = sDate;
+      params.end_date = eDate;
+    }
+
+    const res = await DashboardService.getCampaigns(params);
+    setCampaigns(res.data || []);
+  } catch {
+    setError("Failed to load campaigns");
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+
+  //  useEffect(() => {
+  //   loadCampaigns();
+  // }, [startDate, endDate]);
+
+useEffect(() => {
+  // loadFilters();
+  loadCampaigns(); 
+}, []);
+
+
+ 
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -95,33 +149,63 @@ export default function CampaignPerformance() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Campaigns</SelectItem>
-              {mockCampaigns.map((campaign) => (
-                <SelectItem key={campaign.id} value={campaign.id}>
-                  {campaign.name}
-                </SelectItem>
-              ))}
+              {campaigns.map((c) => (
+              <SelectItem key={c.campaign_id} value={c.campaign_id}>
+                {c.campaign_name}
+              </SelectItem>
+            ))}
             </SelectContent>
           </Select>
         </div>
       </div>
 
       {/* Filters */}
-      <DashboardFilters
+      {/* <DashboardFilters
         dateRange={dateRange}
         onDateRangeChange={setDateRange}
         platform={platform}
         onPlatformChange={setPlatform}
-      />
+      /> */}
+
+       {/* <div className="flex items-end gap-3">
+        <div>
+          <label className="text-sm">Start Date</label>
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="border rounded px-3 py-2"
+          />
+        </div>
+
+        <div>
+          <label className="text-sm">End Date</label>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="border rounded px-3 py-2"
+          />
+        </div>
+
+      <button
+  onClick={() => loadCampaigns(startDate, endDate)}
+  className="px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition"
+>
+  Apply
+</button>
+
+      </div> */}
 
       {/* Error Banner */}
-      {error && (
+      {/* {error && (
         <ErrorBanner
           title="Failed to load dashboard data"
           description={error}
           onRetry={handleRetry}
           onDismiss={() => setError(null)}
         />
-      )}
+      )} */}
 
       {/* Loading State */}
       {isLoading ? (
@@ -140,13 +224,13 @@ export default function CampaignPerformance() {
           </div>
         </div>
       ) : data.totalLeads === 0 && data.totalSpend === 0 ? (
-        /* Empty State */
+   
         <NoCampaignsEmptyState onAction={() => toast({ title: "Opening integrations..." })} />
       ) : (
-        /* Content */
+     
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 animate-fade-in">
+          {/* <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 animate-fade-in">
             <KPICard
               title="Total Spend"
               value={data.totalSpend}
@@ -194,10 +278,10 @@ export default function CampaignPerformance() {
               badge={getROASBadge()}
               onClick={() => handleCardClick("ROAS")}
             />
-          </div>
+          </div> */}
 
           {/* Budget Alert Banner */}
-          {data.budgetUtilization >= 80 && (
+          {/* {data.budgetUtilization >= 80 && (
             <div className="flex items-center justify-between p-4 rounded-xl bg-gradient-warning text-warning-foreground animate-fade-in">
               <div className="flex items-center gap-3">
                 <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-warning-foreground/20">
@@ -216,21 +300,21 @@ export default function CampaignPerformance() {
                 Review Budget
               </button>
             </div>
-          )}
+          )} */}
 
           {/* Main Content Grid */}
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 animate-slide-up">
+          {/* <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 animate-slide-up">
             <div className="xl:col-span-2">
               <PerformanceChart />
             </div>
             <div className="xl:col-span-1">
               <AlertsList />
             </div>
-          </div>
+          </div> */}
 
           {/* Campaign Table */}
           <div className="animate-slide-up">
-            <CampaignTable />
+             <CampaignTable campaigns={campaigns} isLoading={isLoading} />
           </div>
         </>
       )}

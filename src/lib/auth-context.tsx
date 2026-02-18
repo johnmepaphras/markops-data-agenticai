@@ -14,6 +14,7 @@ export interface User {
   role: UserRole;
   company?: string;
   avatar?: string;
+  is_superuser?: boolean;
 }
 
 /* ================= ROUTE ACCESS ================= */
@@ -86,47 +87,48 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     email: me.email,
     role: me.is_superuser ? "admin" : "manager",
     company: me.client?.name,
+    is_superuser: me.is_superuser,
   });
 
   const refreshUser = async () => {
-  try {
-    const me = await UserService.getMe();
-    setUser(mapMeToUser(me));
-  } catch (err: any) {
-    if (err?.response?.status === 401) {
-      logout();
+    try {
+      const me = await UserService.getMe();
+      setUser(mapMeToUser(me));
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        logout();
+      }
     }
-  }
-};
+  };
 
 
 
-useEffect(() => {
-  if (tokenStorage.getAccessToken()) {
-    setIsAuthenticated(true);
-    refreshUser().catch(() => {});
-  }
-}, []);
+  useEffect(() => {
+    if (tokenStorage.getAccessToken()) {
+      setIsAuthenticated(true);
+      refreshUser().catch(() => { });
+    }
+  }, []);
 
 
 
- const login = async (email: string, password: string) => {
-  try {
-    await AuthService.login({ email, password });
-    setIsAuthenticated(true);
-    refreshUser().catch(() => {});
+  const login = async (email: string, password: string) => {
+    try {
+      await AuthService.login({ email, password });
+      setIsAuthenticated(true);
+      refreshUser().catch(() => { });
 
-    return { success: true };
-  } catch (err: any) {
-    return {
-      success: false,
-      error: err.response?.data?.message || "Login failed",
-    };
-  }
-};
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err.response?.data?.message || "Login failed",
+      };
+    }
+  };
 
 
-   const logout = () => {
+  const logout = () => {
     UserService.logout();
     setUser(null);
     setIsAuthenticated(false);
