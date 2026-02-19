@@ -15,6 +15,8 @@ export interface User {
   company?: string;
   avatar?: string;
   is_superuser?: boolean;
+  is_client_admin?: boolean;
+  roles?: { name: string }[];
 }
 
 /* ================= ROUTE ACCESS ================= */
@@ -81,14 +83,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
 
 
-  const mapMeToUser = (me: MeResponse): User => ({
-    id: me.id,
-    name: me.full_name,
-    email: me.email,
-    role: me.is_superuser ? "admin" : "manager",
-    company: me.client?.name,
-    is_superuser: me.is_superuser,
-  });
+  const mapMeToUser = (me: MeResponse): User => {
+    const isClientAdmin = me.roles?.some(r => r.name === "clientadmin") || false;
+    return {
+      id: me.id,
+      name: me.full_name,
+      email: me.email,
+      role: me.is_superuser ? "admin" : "manager",
+      company: me.client?.name,
+      is_superuser: me.is_superuser,
+      is_client_admin: isClientAdmin,
+      roles: me.roles,
+    };
+  };
 
   const refreshUser = async () => {
     try {
