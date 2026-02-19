@@ -78,8 +78,9 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
     navigate("/login");
   };
 
-  // Get navigation items based on user role
-  const navigation = user ? getNavigationForRole(user.role) : [];
+  // Get navigation items based on user role - use cached role or default to 'admin' for initial static render
+  const cachedRole = localStorage.getItem("user_role") as UserRole | null;
+  const navigation = getNavigationForRole(user?.role || cachedRole || "admin");
 
   const bottomNav = [
     { name: "Settings", href: "/settings", icon: Settings },
@@ -154,7 +155,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
           const isHighlighted = 'highlight' in item && item.highlight;
           const Icon = iconMap[item.name] || LayoutDashboard;
           const badge = item.name === "Leads" ? "12" : item.name === "Alerts" ? mockMetrics.alertsUnread.toString() : undefined;
-          
+
           return (
             <NavLink
               key={item.name}
@@ -238,8 +239,8 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                 <ChevronsUpDown className="w-4 h-4 text-sidebar-muted shrink-0" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent 
-              align="start" 
+            <DropdownMenuContent
+              align="start"
               className="w-56 bg-popover border-border shadow-lg"
               side="top"
             >

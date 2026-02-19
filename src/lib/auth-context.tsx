@@ -68,6 +68,7 @@ export const getNavigationForRole = (role: UserRole) => {
 interface AuthContextType {
   isAuthenticated: boolean;
   user: User | null;
+  isLoading: boolean;
   login: (email: string, password: string) => Promise<any>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -81,6 +82,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
 
   const mapMeToUser = (me: MeResponse): User => {
@@ -100,20 +102,30 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const refreshUser = async () => {
     try {
       const me = await UserService.getMe();
-      setUser(mapMeToUser(me));
+      const mappedUser = mapMeToUser(me);
+      setUser(mappedUser);
+      // Persist role for immediate sidebar rendering on refresh
+      localStorage.setItem("user_role", mappedUser.role);
     } catch (err: any) {
       if (err?.response?.status === 401) {
         logout();
       }
+    } finally {
+      setIsLoading(false);
     }
   };
 
 
 
   useEffect(() => {
-    if (tokenStorage.getAccessToken()) {
+    const token = tokenStorage.getAccessToken();
+    if (token) {
       setIsAuthenticated(true);
-      refreshUser().catch(() => { });
+      refreshUser().catch(() => {
+        setIsLoading(false);
+      });
+    } else {
+      setIsLoading(false);
     }
   }, []);
 
@@ -144,7 +156,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <AuthContext.Provider
-      value={{ isAuthenticated, user, login, logout, refreshUser }}
+      value={{ isAuthenticated, user, isLoading, login, logout, refreshUser }}
     >
       {children}
     </AuthContext.Provider>
