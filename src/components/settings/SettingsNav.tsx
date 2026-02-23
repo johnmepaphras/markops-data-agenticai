@@ -28,6 +28,8 @@ const navItems = [
   { id: 'integrations', label: 'Integrations', icon: Plug, adminOnly: true, superOnly: false },
   { id: 'team', label: 'Team & Access', icon: Users, adminOnly: true, superOnly: true },
   { id: 'access-profiles', label: 'Access Profiles', icon: Shield, adminOnly: true, superOnly: true },
+  { id: 'roles', label: 'Roles', icon: Settings, adminOnly: true, superOnly: true },
+  { id: 'permissions', label: 'Permissions', icon: Shield, adminOnly: true, superOnly: true },
   { id: 'client-access', label: 'Client Access', icon: Eye, adminOnly: true, superOnly: false, highlight: true },
   { id: 'workspace', label: 'Workspace', icon: Building2, adminOnly: true, superOnly: false },
   { id: 'security', label: 'Security', icon: Shield, adminOnly: false, superOnly: false },
@@ -41,9 +43,11 @@ export function SettingsNav({ activeSection, onSectionChange }: SettingsNavProps
   const isManager = user?.role === "manager";
   const canAccessAdminSettings = isAdmin || isManager;
   const isSuperUser = user?.is_superuser;
+  const isClientAdmin = user?.is_client_admin;
+  const hasFullAccess = isSuperUser || isClientAdmin;
 
   const filteredItems = navItems.filter((item) => {
-    if (item.superOnly && !isSuperUser) return false;
+    if (item.superOnly && !hasFullAccess) return false;
     if (item.adminOnly && !canAccessAdminSettings) return false;
     return true;
   });

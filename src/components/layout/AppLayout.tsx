@@ -4,11 +4,12 @@ import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { QuickActionsFAB } from "./QuickActionsFAB";
 import { useAuth, ROUTE_ACCESS } from "@/lib/auth-context";
+import { FullPageSpinner } from "../ui/loading-spinner";
 
 export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // Hide sidebar on AI Assistant page for immersive experience
@@ -16,10 +17,10 @@ export function AppLayout() {
 
   // Check authentication
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isLoading && !isAuthenticated) {
       navigate("/login");
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, isLoading, navigate]);
 
   // Check route access based on role
   const allowedRoles = ROUTE_ACCESS[location.pathname];

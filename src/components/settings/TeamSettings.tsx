@@ -38,6 +38,7 @@ import { Users, Plus, MoreHorizontal, Mail, Trash2, Shield, Check, X } from "luc
 import { toast } from "sonner";
 import { AccessProfile, AccessProfileService } from "@/services/access-profile.service";
 import { User, UserManagementService } from "@/services/user-management.service";
+import { RoleService, Role } from "@/services/role.service";
 
 // Compatibility interface for existing prop structure
 // In a full refactor, we would update the parent to pass nothing and fetch here,
@@ -87,6 +88,23 @@ function UserProfilesDisplay({ userId }: { userId: string }) {
   );
 }
 
+// Sub-component to fetch and display roles for a specific user
+function UserRolesDisplay({ user }: { user: User }) {
+  const roles = (user as any).roles || [];
+
+  if (roles.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap gap-1">
+      {roles.map((r: any) => (
+        <Badge key={r.id || r.name} variant="outline" className="text-[10px] h-5 px-1 bg-purple-100 text-purple-700 hover:bg-purple-100 border-purple-200">
+          {r.name}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
 export function TeamSettings({ members: propMembers, onInvite, onRemove, onChangeRole }: TeamSettingsProps) {
   const [users, setUsers] = useState<User[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
@@ -101,6 +119,13 @@ export function TeamSettings({ members: propMembers, onInvite, onRemove, onChang
   const [selectedProfile, setSelectedProfile] = useState<string>("");
   const [availableProfiles, setAvailableProfiles] = useState<AccessProfile[]>([]);
   const [assignmentLoading, setAssignmentLoading] = useState(false);
+
+  // Role Assignment State
+  const [assignRoleOpen, setAssignRoleOpen] = useState(false);
+  const [selectedUserForRole, setSelectedUserForRole] = useState<string | null>(null);
+  const [selectedRole, setSelectedRole] = useState<string>("");
+  const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
+  const [roleAssignmentLoading, setRoleAssignmentLoading] = useState(false);
 
   useEffect(() => {
     fetchUsers();
@@ -153,8 +178,47 @@ export function TeamSettings({ members: propMembers, onInvite, onRemove, onChang
     }
   };
 
+  const openAssignRole = (userId: string) => {
+    setSelectedUserForRole(userId);
+    setAssignRoleOpen(true);
+    fetchRoles();
+  };
+
+  const fetchRoles = async () => {
+    try {
+      const data = await RoleService.getRoles();
+      setAvailableRoles(data);
+    } catch (error) {
+      toast.error("Failed to load roles");
+    }
+  };
+
+  const handleAssignRole = async () => {
+    if (!selectedUserForRole || !selectedRole) return;
+
+    setRoleAssignmentLoading(true);
+    try {
+      // User wants role_ids as an array
+      await RoleService.assignRolesToUser(selectedUserForRole, [selectedRole]);
+      toast.success("Role assigned successfully");
+      setAssignRoleOpen(false);
+      setSelectedRole("");
+      setSelectedUserForRole(null);
+      fetchUsers(); // Refresh to show new roles
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to assign role");
+    } finally {
+      setRoleAssignmentLoading(false);
+    }
+  };
+
   const getRoleBadge = (user: User) => {
     if (user.is_superuser) return <Badge variant="default">Admin</Badge>;
+    const roles = (user as any).roles || [];
+    if (roles.some((r: any) => r.name === "clientadmin")) {
+      return <Badge variant="secondary" className="bg-orange-100 text-orange-700 border-orange-200">Client Admin</Badge>;
+    }
     return <Badge variant="outline">Member</Badge>;
   };
 
@@ -239,9 +303,10 @@ export function TeamSettings({ members: propMembers, onInvite, onRemove, onChang
                       <div>
                         <p className="font-medium">{member.full_name || "User"}</p>
                         <p className="text-xs text-muted-foreground">{member.email}</p>
-                        {/* Display Assigned Profiles */}
-                        <div className="flex gap-1 mt-1">
+                        {/* Display Assigned Profiles & Roles */}
+                        <div className="flex flex-col gap-1 mt-1">
                           <UserProfilesDisplay userId={member.id} />
+                          <UserRolesDisplay user={member} />
                         </div>
                       </div>
                     </div>
@@ -265,6 +330,10 @@ export function TeamSettings({ members: propMembers, onInvite, onRemove, onChang
                         <DropdownMenuItem onClick={() => openAssignProfile(member.id)}>
                           <Shield className="w-4 h-4 mr-2" />
                           Assign Profile
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openAssignRole(member.id)}>
+                          <Users className="w-4 h-4 mr-2" />
+                          Assign Role
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -408,6 +477,42 @@ export function TeamSettings({ members: propMembers, onInvite, onRemove, onChang
             </Button>
             <Button onClick={handleAssignProfile} disabled={!selectedProfile || assignmentLoading}>
               {assignmentLoading ? "Assigning..." : "Assign Profile"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* Assign Role Dialog */}
+      <Dialog open={assignRoleOpen} onOpenChange={setAssignRoleOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Role</DialogTitle>
+            <DialogDescription>
+              Select a role to assign to this user.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Select Role</Label>
+              <Select value={selectedRole} onValueChange={setSelectedRole}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a role" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableRoles.map((role) => (
+                    <SelectItem key={role.id} value={role.id}>
+                      {role.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignRoleOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAssignRole} disabled={!selectedRole || roleAssignmentLoading}>
+              {roleAssignmentLoading ? "Assigning..." : "Assign Role"}
             </Button>
           </DialogFooter>
         </DialogContent>

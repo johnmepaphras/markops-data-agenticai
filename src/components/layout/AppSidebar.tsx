@@ -30,7 +30,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { mockMetrics } from "@/lib/mock-data";
 import { useAuth, getNavigationForRole, UserRole } from "@/lib/auth-context";
-import { useClientAccess } from "@/lib/client-access-config";
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Dashboard: LayoutDashboard,
@@ -77,9 +76,10 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
     logout();
     navigate("/login");
   };
+  // Get navigation items based on user role - use cached role or default to 'admin' for initial static render
+  const cachedRole = localStorage.getItem("user_role") as UserRole | null;
+  const navigation = getNavigationForRole(user?.role || cachedRole || "admin");
 
-  // Get navigation items based on user role - use "admin" as default for static UI
-  const navigation = getNavigationForRole(user?.role || "admin");
 
   const bottomNav = [
     { name: "Settings", href: "/settings", icon: Settings },
