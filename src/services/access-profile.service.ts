@@ -11,7 +11,7 @@ export interface AccessProfileCredentials {
     GOOGLE_ADS_DEVELOPER_TOKEN?: string;
     GOOGLE_ADS_REFRESH_TOKEN?: string;
     GOOGLE_ADS_CUSTOMER_ID?: string;
-    [key: string]: any;
+    [key: string]: any; // Allow flexibility but define known keys
 }
 
 export interface AccessProfile {
