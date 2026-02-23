@@ -28,6 +28,10 @@ export function AppLayout() {
     return <Navigate to="/dashboard" replace />;
   }
 
+  if (isLoading) {
+    return <FullPageSpinner />;
+  }
+
   if (!isAuthenticated) {
     return null;
   }
@@ -39,7 +43,7 @@ export function AppLayout() {
       )}
       <div className="flex-1 flex flex-col overflow-hidden">
         {!isAIAssistantPage && <AppHeader />}
-        <main className={`flex-1 overflow-auto ${isAIAssistantPage ? '' : 'p-6'}`}>
+        <main className={`flex-1 overflow-auto ${isAIAssistantPage ? '' : 'p-6 pb-24'}`}>
           <Outlet />
         </main>
       </div>
