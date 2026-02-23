@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -51,6 +51,9 @@ interface DashboardCustomizerProps {
   onOpenChange: (open: boolean) => void;
   currentView: DashboardView;
   onSaveView: (view: DashboardView) => void;
+  availableMetrics?: { id: string; name: string; category: string }[];
+  onMetricToggle?: (metricId: string) => void;
+  initialSelectedMetrics?: string[];
 }
 
 export function DashboardCustomizer({
@@ -58,6 +61,9 @@ export function DashboardCustomizer({
   onOpenChange,
   currentView,
   onSaveView,
+  availableMetrics = AVAILABLE_METRICS,
+  onMetricToggle,
+  initialSelectedMetrics,
 }: DashboardCustomizerProps) {
   const [activeTab, setActiveTab] = useState("widgets");
   const [widgets, setWidgets] = useState<DashboardWidget[]>(currentView.widgets);
@@ -69,6 +75,24 @@ export function DashboardCustomizer({
   const [viewName, setViewName] = useState(currentView.name);
   const [dataSources, setDataSources] = useState<DataSource[]>(mockDataSources);
   const [isSyncing, setIsSyncing] = useState<string | null>(null);
+
+  // Sync state when dialog opens or currentView changes
+  useEffect(() => {
+    if (open) {
+      setWidgets(currentView.widgets);
+      // Prioritize explicit initialSelectedMetrics if provided, otherwise fallback to widgets
+      if (initialSelectedMetrics && initialSelectedMetrics.length > 0) {
+        setSelectedMetrics(initialSelectedMetrics);
+      } else {
+        setSelectedMetrics(
+          currentView.widgets
+            .filter((w) => w.type === "kpi-card" && w.enabled && w.config?.metric)
+            .map((w) => w.config?.metric as string)
+        );
+      }
+      setViewName(currentView.name);
+    }
+  }, [open, currentView, initialSelectedMetrics]);
 
   const handleToggleWidget = (widgetId: string, enabled: boolean) => {
     setWidgets((prev) =>
@@ -82,6 +106,10 @@ export function DashboardCustomizer({
         ? prev.filter((m) => m !== metricId)
         : [...prev, metricId]
     );
+
+    if (onMetricToggle) {
+      onMetricToggle(metricId);
+    }
   };
 
   const handleSyncDataSource = async (sourceId: string) => {
@@ -99,10 +127,43 @@ export function DashboardCustomizer({
   };
 
   const handleSave = () => {
+    // Update widgets based on selected metrics
+    const updatedWidgets = [...widgets];
+
+    // 1. Update existing kpi-card widgets
+    const finalWidgets = updatedWidgets.map(w => {
+      if (w.type === "kpi-card" && w.config?.metric) {
+        return {
+          ...w,
+          enabled: selectedMetrics.includes(w.config.metric as string)
+        };
+      }
+      return w;
+    });
+
+    // 2. Add new metrics that don't have a widget yet
+    selectedMetrics.forEach(metricId => {
+      const exists = finalWidgets.some(w => w.type === "kpi-card" && w.config?.metric === metricId);
+      if (!exists) {
+        const metricInfo = availableMetrics.find(m => m.id === metricId);
+        finalWidgets.push({
+          id: `kpi-${metricId}`,
+          type: "kpi-card",
+          title: metricInfo?.name || metricId,
+          description: `Key metric: ${metricInfo?.name || metricId}`,
+          enabled: true,
+          width: "small",
+          height: "small",
+          order: finalWidgets.length + 1,
+          config: { metric: metricId }
+        });
+      }
+    });
+
     const updatedView: DashboardView = {
       ...currentView,
       name: viewName,
-      widgets,
+      widgets: finalWidgets,
       updatedAt: new Date().toISOString(),
     };
     onSaveView(updatedView);
@@ -204,9 +265,9 @@ export function DashboardCustomizer({
               <p className="text-sm text-muted-foreground">
                 Select which metrics to display on your KPI cards
               </p>
-              
+
               <div className="grid grid-cols-2 gap-3">
-                {AVAILABLE_METRICS.map((metric) => {
+                {availableMetrics.map((metric) => {
                   const isSelected = selectedMetrics.includes(metric.id);
                   return (
                     <button

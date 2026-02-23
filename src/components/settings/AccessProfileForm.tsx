@@ -45,8 +45,6 @@ export function AccessProfileForm({ open, onOpenChange, onSuccess, profileId }: 
     const [fbAppId, setFbAppId] = useState("");
     const [fbAppSecret, setFbAppSecret] = useState("");
     const [fbAccessToken, setFbAccessToken] = useState("");
-
-    // Credentials State - Google
     const [isGoogleActive, setIsGoogleActive] = useState(false);
     const [googleClientId, setGoogleClientId] = useState("");
     const [googleClientSecret, setGoogleClientSecret] = useState("");
@@ -78,7 +76,6 @@ export function AccessProfileForm({ open, onOpenChange, onSuccess, profileId }: 
             setFbAppId(creds.FACEBOOK_APP_ID || "");
             setFbAppSecret(creds.FACEBOOK_APP_SECRET || "");
             setFbAccessToken(creds.FACEBOOK_ACCESS_TOKEN || "");
-
             setIsGoogleActive(creds.is_google_active || false);
             setGoogleClientId(creds.GOOGLE_ADS_CLIENT_ID || "");
             setGoogleClientSecret(creds.GOOGLE_ADS_CLIENT_SECRET || "");
@@ -122,22 +119,16 @@ export function AccessProfileForm({ open, onOpenChange, onSuccess, profileId }: 
 
             const credentials: AccessProfileCredentials = {
                 is_facebook_active: isFbActive,
+                FACEBOOK_APP_ID: fbAppId,
+                FACEBOOK_APP_SECRET: fbAppSecret,
+                FACEBOOK_ACCESS_TOKEN: fbAccessToken,
                 is_google_active: isGoogleActive,
+                GOOGLE_ADS_CLIENT_ID: googleClientId,
+                GOOGLE_ADS_CLIENT_SECRET: googleClientSecret,
+                GOOGLE_ADS_DEVELOPER_TOKEN: googleDevToken,
+                GOOGLE_ADS_REFRESH_TOKEN: googleRefreshToken,
+                GOOGLE_ADS_CUSTOMER_ID: googleCustomerId,
             };
-
-            if (isFbActive) {
-                credentials.FACEBOOK_APP_ID = fbAppId;
-                credentials.FACEBOOK_APP_SECRET = fbAppSecret;
-                credentials.FACEBOOK_ACCESS_TOKEN = fbAccessToken;
-            }
-
-            if (isGoogleActive) {
-                credentials.GOOGLE_ADS_CLIENT_ID = googleClientId;
-                credentials.GOOGLE_ADS_CLIENT_SECRET = googleClientSecret;
-                credentials.GOOGLE_ADS_DEVELOPER_TOKEN = googleDevToken;
-                credentials.GOOGLE_ADS_REFRESH_TOKEN = googleRefreshToken;
-                credentials.GOOGLE_ADS_CUSTOMER_ID = googleCustomerId;
-            }
 
             const payload: CreateAccessProfilePayload = {
                 name,

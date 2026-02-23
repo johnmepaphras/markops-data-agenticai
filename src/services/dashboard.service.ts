@@ -16,6 +16,7 @@ export const DashboardService = {
   getCampaigns(params: {
     start_date: string;
     end_date: string;
+    source_type?: string;
     sort_by?: string;
     order?: string;
   }) {

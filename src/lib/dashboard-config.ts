@@ -1,6 +1,6 @@
 // Dashboard configuration and customization types
 
-export type WidgetType = 
+export type WidgetType =
   | "kpi-card"
   | "performance-chart"
   | "activity-feed"
@@ -56,13 +56,8 @@ export const AVAILABLE_METRICS = [
   { id: "total_budget", name: "Total Budget", category: "Financial", icon: "wallet" },
   { id: "total_leads", name: "Total Leads", category: "Leads", icon: "users" },
   { id: "conversion_rate", name: "Conversion Rate", category: "Performance", icon: "percent" },
-  { id: "cpc", name: "Cost Per Click", category: "Financial", icon: "mouse-pointer" },
-  { id: "cpa", name: "Cost Per Acquisition", category: "Financial", icon: "target" },
-  { id: "roas", name: "ROAS", category: "Performance", icon: "trending-up" },
-  { id: "ctr", name: "Click-Through Rate", category: "Performance", icon: "mouse-pointer-click" },
-  { id: "impressions", name: "Impressions", category: "Engagement", icon: "eye" },
-  { id: "clicks", name: "Clicks", category: "Engagement", icon: "mouse-pointer" },
-  { id: "conversions", name: "Conversions", category: "Performance", icon: "check-circle" },
+  { id: "cost_per_click", name: "Cost Per Click", category: "Financial", icon: "mouse-pointer" },
+  { id: "cpc", name: "CPC", category: "Financial", icon: "mouse-pointer" },
   { id: "active_campaigns", name: "Active Campaigns", category: "Campaigns", icon: "activity" },
 ];
 

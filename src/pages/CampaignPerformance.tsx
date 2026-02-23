@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
 import { CampaignTable } from "@/components/dashboard/CampaignTable";
@@ -7,10 +8,12 @@ import { PerformanceChart } from "@/components/dashboard/PerformanceChart";
 import { getCampaignData, type DateRange, type Platform } from "@/lib/campaign-data";
 import { DollarSign } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 import { MetricCardsGridSkeleton, ChartSkeleton, TableSkeleton, AlertListSkeleton } from "@/components/ui/loading-skeletons";
 import { NoCampaignsEmptyState } from "@/components/ui/empty-states";
 import { ErrorBanner } from "@/components/ui/error-states";
 import { DashboardService } from "@/services/dashboard.service";
+import { useAuth } from "@/lib/auth-context";
 import {
   Select,
   SelectContent,
@@ -30,22 +33,26 @@ function formatCurrency(value: number): string {
 }
 
 export default function CampaignPerformance() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sourceParam = searchParams.get("source_type");
+
   const [dateRange, setDateRange] = useState<DateRange>("7days");
-  const [platform, setPlatform] = useState<Platform>("all");
+  const [platform, setPlatform] = useState<Platform>((sourceParam as Platform) || "all");
   const [selectedCampaign, setSelectedCampaign] = useState<string>("all");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [filters, setFilters] = useState<any[]>([]);
-const todayString = () => new Date().toISOString().split("T")[0];
-const [startDate, setStartDate] = useState(todayString());
-const [endDate, setEndDate] = useState(todayString());
+  const { user } = useAuth();
+  const todayString = () => new Date().toISOString().split("T")[0];
+  const [startDate, setStartDate] = useState(todayString());
+  const [endDate, setEndDate] = useState(todayString());
 
 
   const { toast } = useToast();
-  
+
   const data = useMemo(() => getCampaignData(dateRange, platform), [dateRange, platform]);
-  
+
   // Simulate initial loading
   // useEffect(() => {
   //   setIsLoading(true);
@@ -55,25 +62,25 @@ const [endDate, setEndDate] = useState(todayString());
   //   }, 1200);
   //   return () => clearTimeout(timer);
   // }, [dateRange, platform, selectedCampaign]);
-  
+
   const handleCardClick = (metric: string) => {
     toast({
       title: `${metric} Details`,
       description: `Opening detailed breakdown for ${metric}...`,
     });
   };
-  
+
   const getBudgetBadge = () => {
     if (data.budgetUtilization < 80) return { text: "🟢 On Track", variant: "success" as const };
     if (data.budgetUtilization <= 95) return { text: "🟡 Monitor", variant: "warning" as const };
     return { text: "🔴 Critical", variant: "destructive" as const };
   };
-  
+
   const getCPLBadge = () => {
     if (data.avgCPL <= data.targetCPL) return { text: "🟢 Below Target", variant: "success" as const };
     return { text: "🟡 Above Target", variant: "warning" as const };
   };
-  
+
   const getROASBadge = () => {
     if (data.roas >= 2.5) return { text: "🟢 Strong", variant: "success" as const };
     if (data.roas >= 2.0) return { text: "🟡 Average", variant: "warning" as const };
@@ -86,51 +93,65 @@ const [endDate, setEndDate] = useState(todayString());
     setTimeout(() => setIsLoading(false), 1200);
   };
 
-const loadFilters = async () => {
-  try {
-    const res = await DashboardService.getCampaignFilters();
-    setFilters(res.data || []);
-  } catch {
-    console.log("filters api failed");
-  }
-};
-
-
-const loadCampaigns = async (sDate?: string, eDate?: string) => {
-  try {
-    setIsLoading(true);
-
-    const params: any = {
-      sort_by: "spend",
-      order: "desc",
-    };
-
-    if (sDate && eDate) {
-      params.start_date = sDate;
-      params.end_date = eDate;
+  const loadFilters = async () => {
+    try {
+      const res = await DashboardService.getCampaignFilters();
+      setFilters(res.data || []);
+    } catch {
+      console.log("filters api failed");
     }
+  };
 
-    const res = await DashboardService.getCampaigns(params);
-    setCampaigns(res.data || []);
-  } catch {
-    setError("Failed to load campaigns");
-  } finally {
-    setIsLoading(false);
-  }
-};
+
+  const loadCampaigns = async (sDate?: string, eDate?: string) => {
+    try {
+      setIsLoading(true);
+
+      const params: any = {
+        sort_by: "spend",
+        order: "desc",
+      };
+
+      if (sDate && eDate) {
+        params.start_date = sDate;
+        params.end_date = eDate;
+      }
+
+      if (platform !== "all") {
+        // Map meta to facebook_ads for API
+        params.source_type = platform === "meta" ? "facebook_ads" : platform === "google" ? "google_analytics" : platform;
+      }
+
+      const res = await DashboardService.getCampaigns(params);
+      setCampaigns(res.data || []);
+    } catch {
+      setError("Failed to load campaigns");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
 
   //  useEffect(() => {
   //   loadCampaigns();
   // }, [startDate, endDate]);
 
-useEffect(() => {
-  // loadFilters();
-  loadCampaigns(); 
-}, []);
+  useEffect(() => {
+    if (user) {
+      loadCampaigns();
+    }
+
+    // Update URL search params when platform changes
+    if (platform === "all") {
+      searchParams.delete("source_type");
+    } else {
+      searchParams.set("source_type", platform === "meta" ? "facebook_ads" : platform === "google" ? "google_analytics" : platform);
+    }
+    setSearchParams(searchParams);
+  }, [platform, user]);
 
 
- 
+
 
   return (
     <div className="space-y-6">
@@ -140,7 +161,39 @@ useEffect(() => {
           <h1 className="text-2xl font-bold text-foreground">Campaign Performance</h1>
           <p className="text-muted-foreground">Real-time overview across all platforms</p>
         </div>
-        
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={platform === "all" ? "default" : "outline"}
+            className={platform === "all" ? "bg-[#2d9a94] hover:bg-[#2d9a94]/90" : ""}
+            onClick={() => setPlatform("all")}
+          >
+            All Platforms
+          </Button>
+          <Button
+            variant={platform === "meta" ? "default" : "outline"}
+            className={platform === "meta" ? "bg-[#00bcd4] hover:bg-[#00bcd4]/90" : ""}
+            onClick={() => setPlatform("meta")}
+          >
+            <span className="w-2 h-2 rounded-full bg-white mr-2" />
+            Meta
+          </Button>
+          <Button
+            variant={platform === "google" ? "default" : "outline"}
+            onClick={() => setPlatform("google")}
+          >
+            <span className="w-2 h-2 rounded-full bg-[#4caf50] mr-2" />
+            Google
+          </Button>
+          <Button
+            variant={platform === "linkedin" ? "default" : "outline"}
+            onClick={() => setPlatform("linkedin")}
+          >
+            <span className="w-2 h-2 rounded-full bg-[#2196f3] mr-2" />
+            LinkedIn
+          </Button>
+        </div>
+
         {/* Campaign Selector */}
         <div className="flex items-center gap-3">
           <Select value={selectedCampaign} onValueChange={setSelectedCampaign}>
@@ -150,10 +203,10 @@ useEffect(() => {
             <SelectContent>
               <SelectItem value="all">All Campaigns</SelectItem>
               {campaigns.map((c) => (
-              <SelectItem key={c.campaign_id} value={c.campaign_id}>
-                {c.campaign_name}
-              </SelectItem>
-            ))}
+                <SelectItem key={c.campaign_id} value={c.campaign_id}>
+                  {c.campaign_name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -167,7 +220,7 @@ useEffect(() => {
         onPlatformChange={setPlatform}
       /> */}
 
-       {/* <div className="flex items-end gap-3">
+      {/* <div className="flex items-end gap-3">
         <div>
           <label className="text-sm">Start Date</label>
           <input
@@ -224,10 +277,10 @@ useEffect(() => {
           </div>
         </div>
       ) : data.totalLeads === 0 && data.totalSpend === 0 ? (
-   
+
         <NoCampaignsEmptyState onAction={() => toast({ title: "Opening integrations..." })} />
       ) : (
-     
+
         <>
           {/* KPI Cards */}
           {/* <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 animate-fade-in">
@@ -243,7 +296,7 @@ useEffect(() => {
               badge={getBudgetBadge()}
               onClick={() => handleCardClick("Total Spend")}
             />
-            
+
             <KPICard
               title="Total Leads"
               value={data.totalLeads}
@@ -254,7 +307,7 @@ useEffect(() => {
               badge={{ text: "🟢 On Target", variant: "success" }}
               onClick={() => handleCardClick("Total Leads")}
             />
-            
+
             <KPICard
               title="Average CPL"
               value={data.avgCPL}
@@ -266,7 +319,7 @@ useEffect(() => {
               badge={getCPLBadge()}
               onClick={() => handleCardClick("Average CPL")}
             />
-            
+
             <KPICard
               title="ROAS"
               value={data.roas}
@@ -303,18 +356,18 @@ useEffect(() => {
           )} */}
 
           {/* Main Content Grid */}
-          {/* <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 animate-slide-up">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 animate-slide-up">
             <div className="xl:col-span-2">
-              <PerformanceChart />
+              {/* <PerformanceChart /> */}
             </div>
             <div className="xl:col-span-1">
-              <AlertsList />
+              {/* <AlertsList /> */}
             </div>
-          </div> */}
+          </div>
 
           {/* Campaign Table */}
           <div className="animate-slide-up">
-             <CampaignTable campaigns={campaigns} isLoading={isLoading} />
+            <CampaignTable campaigns={campaigns} isLoading={isLoading} />
           </div>
         </>
       )}
