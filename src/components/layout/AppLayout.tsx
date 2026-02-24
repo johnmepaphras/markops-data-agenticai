@@ -28,11 +28,7 @@ export function AppLayout() {
     return <Navigate to="/dashboard" replace />;
   }
 
-  if (isLoading) {
-    return <FullPageSpinner />;
-  }
-
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !isLoading) {
     return null;
   }
 

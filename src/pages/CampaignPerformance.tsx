@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { format, subDays } from "date-fns";
 import { useSearchParams } from "react-router-dom";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { DashboardFilters } from "@/components/dashboard/DashboardFilters";
@@ -44,9 +45,8 @@ export default function CampaignPerformance() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [filters, setFilters] = useState<any[]>([]);
   const { user } = useAuth();
-  const todayString = () => new Date().toISOString().split("T")[0];
-  const [startDate, setStartDate] = useState(todayString());
-  const [endDate, setEndDate] = useState(todayString());
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
 
   const { toast } = useToast();

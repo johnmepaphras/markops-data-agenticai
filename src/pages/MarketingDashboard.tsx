@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { format, subDays } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +50,8 @@ import { DashboardCustomizer } from "@/components/dashboard/DashboardCustomizer"
 import { mockDashboardViews, DashboardView, AVAILABLE_METRICS } from "@/lib/dashboard-config";
 import { useClientAccess, CLIENT_VISIBLE_METRICS } from "@/lib/client-access-config";
 import { DashboardService } from "@/services/dashboard.service";
+import { KPICard } from "@/components/dashboard/KPICard";
+import { formatUSDate } from "@/lib/format-utils";
 
 
 const weeklyPerformanceData = [
@@ -102,8 +105,8 @@ export default function MarketingDashboard() {
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [currentView, setCurrentView] = useState<DashboardView>(mockDashboardViews[0]);
   const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
-  const [startDate, setStartDate] = useState("2024-04-01");
-  const [endDate, setEndDate] = useState("2024-06-10");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [chartData, setChartData] = useState<any[]>([]);
   const [selectedMetricIds, setSelectedMetricIds] = useState<string[]>([
@@ -195,11 +198,16 @@ export default function MarketingDashboard() {
     try {
       setIsLoading(true);
 
-      const res = await DashboardService.getDashboard({
+      const params: any = {
         source_type: "google_analytics",
-        start_date: startDate,
-        end_date: endDate,
-      });
+      };
+
+      if (startDate && endDate) {
+        params.start_date = startDate;
+        params.end_date = endDate;
+      }
+
+      const res = await DashboardService.getDashboard(params);
 
       const data = res.data;
       setDashboardData(data);
@@ -225,7 +233,7 @@ export default function MarketingDashboard() {
     }
   };
 
-  // Map metrics from API - strictly match with dashboard response as requested
+  // Map metrics from API
   const kpiCards = selectedMetricIds
     .filter(metricId => {
       if (!dashboardData?.metrics) return true;
@@ -233,28 +241,25 @@ export default function MarketingDashboard() {
     })
     .map(metricId => {
       const m = (dashboardData?.metrics || []).find((m: any) => m.metric_name === metricId);
-
-      // Fallback if data not yet loaded or metric missing
       const value = m?.metric_value ?? 0;
       const name = metricId;
 
-      let displayValue = value.toLocaleString();
-      if (name.includes("spend") || name.includes("cost") || name.includes("budget") || name === "cost_per_click" || name === "cpc") {
-        displayValue = formatCurrency(Number(value));
-      } else if (name.includes("rate") || name === "ctr") {
-        displayValue = `${Number(value).toFixed(2)}%`;
-      } else if (name === "roas") {
-        displayValue = `${Number(value).toFixed(1)}x`;
-      }
+      const title = name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+      const isMonetary = name.includes("spend") || name.includes("cost") || name.includes("budget") || name === "cost_per_click" || name === "cpc";
+      const isPercent = name.includes("rate") || name === "ctr";
 
-      return {
-        id: name,
-        title: name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" "),
-        value: displayValue,
-        icon: metricIcons[name] || Activity,
-        badge: name === "active_campaigns" ? "Active" : undefined,
-        change: undefined
-      };
+      return (
+        <KPICard
+          key={name}
+          title={title}
+          value={value}
+          prefix={isMonetary ? "$" : ""}
+          suffix={isPercent ? "%" : name === "roas" ? "x" : ""}
+          badge={name === "active_campaigns" ? { text: "Active", variant: "default" } : undefined}
+          animateValue={true}
+          className="h-full"
+        />
+      );
     });
 
 
@@ -360,34 +365,7 @@ export default function MarketingDashboard() {
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 animate-fade-in">
-            {kpiCards.map((kpi) => (
-              <Card key={kpi.id} className="hover:shadow-lg transition-shadow cursor-pointer">
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10">
-                      <kpi.icon className="w-6 h-6 text-primary" />
-                    </div>
-                    {kpi.change !== undefined ? (
-                      <Badge
-                        variant={kpi.change >= 0 ? "success" : "destructive"}
-                        className="flex items-center gap-1"
-                      >
-                        {kpi.change >= 0 ? (
-                          <TrendingUp className="w-3 h-3" />
-                        ) : (
-                          <TrendingDown className="w-3 h-3" />
-                        )}
-                        {Math.abs(kpi.change)}%
-                      </Badge>
-                    ) : kpi.badge ? (
-                      <Badge variant="secondary">{kpi.badge}</Badge>
-                    ) : null}
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-4">{kpi.title}</p>
-                  <p className="text-3xl font-bold text-foreground mt-1">{kpi.value}</p>
-                </CardContent>
-              </Card>
-            ))}
+            {kpiCards}
           </div>
 
           {/* Main Content Grid */}
@@ -397,7 +375,7 @@ export default function MarketingDashboard() {
               <Card className="xl:col-span-2">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle>Performance Over Time</CardTitle>
-                  <Select value={dateRange} onValueChange={setDateRange}>
+                  {/* <Select value={dateRange} onValueChange={setDateRange}>
                     <SelectTrigger className="w-[140px]">
                       <SelectValue />
                     </SelectTrigger>
@@ -406,48 +384,65 @@ export default function MarketingDashboard() {
                       <SelectItem value="30days">Last 30 Days</SelectItem>
                       <SelectItem value="90days">Last 90 Days</SelectItem>
                     </SelectContent>
-                  </Select>
+                  </Select> */}
                 </CardHeader>
                 <CardContent>
-                  <div className="h-[300px] w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={chartData}
-                        margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke="hsl(var(--border))"
-                          vertical={false}
-                        />
-                        <XAxis
-                          dataKey="name"
-                          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                          tickLine={false}
-                          axisLine={false}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                          tickLine={false}
-                          axisLine={false}
-                        />
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: "hsl(var(--card))",
-                            border: "1px solid hsl(var(--border))",
-                            borderRadius: "8px",
-                          }}
-                          cursor={{ fill: "hsl(var(--muted))", opacity: 0.3 }}
-                          formatter={(value: number) => [value, "Conversions"]}
-                        />
-                        <Bar
-                          dataKey="value"
-                          fill="hsl(var(--primary))"
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={60}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
+                  <div className="h-[300px] w-full flex items-center justify-center">
+                    {chartData && chartData.length > 0 ? (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={chartData}
+                          margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="hsl(var(--border))"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="name"
+                            tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                            tickLine={false}
+                            axisLine={false}
+                            tickFormatter={(val) => formatUSDate(val)}
+                            angle={-45}
+                            textAnchor="end"
+                            height={60}
+                            interval={0}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+                            tickLine={false}
+                            axisLine={false}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: "hsl(var(--card))",
+                              border: "1px solid hsl(var(--border))",
+                              borderRadius: "8px",
+                              boxShadow: "var(--shadow-lg)",
+                            }}
+                            labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 600 }}
+                            formatter={(value: any) => {
+                              const numValue = Number(value);
+                              return [numValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), "Value"];
+                            }}
+                            labelFormatter={(label) => formatUSDate(label)}
+                          />
+                          <Bar
+                            dataKey="value"
+                            fill="hsl(var(--primary))"
+                            radius={[4, 4, 0, 0]}
+                            barSize={30}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-muted-foreground gap-2 animate-fade-in">
+                        <Activity className="w-10 h-10 opacity-20" />
+                        <p className="text-sm font-medium">No performance data available for this period</p>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
