@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { DashboardService } from "@/services/dashboard.service";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 
 const todayString = () => new Date().toISOString().split("T")[0];
@@ -13,9 +14,24 @@ export function CampaignTable({ campaigns = [], isLoading }: { campaigns: any[],
     <div className="space-y-4">
       <div className="border rounded-lg overflow-hidden bg-card">
         {isLoading ? (
-          <div className="p-12 flex flex-col items-center justify-center space-y-4">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-            <p className="text-muted-foreground">Loading campaigns...</p>
+          /* Skeleton rows matching the table shape */
+          <div className="divide-y">
+            <div className="flex gap-4 px-4 py-3 bg-muted/50">
+              {[80, 200, 80, 80, 80, 80, 100].map((w, i) => (
+                <div key={i} style={{ minWidth: w }} className="flex-1">
+                  <Skeleton className="h-4 w-full" />
+                </div>
+              ))}
+            </div>
+            {Array.from({ length: 5 }).map((_, ri) => (
+              <div key={ri} className="flex gap-4 px-4 py-4 items-center">
+                {[80, 200, 80, 80, 80, 80, 100].map((w, ci) => (
+                  <div key={ci} style={{ minWidth: w }} className="flex-1">
+                    <Skeleton className={`h-${ci === 1 ? 5 : 4} w-full`} style={{ height: ci === 1 ? 20 : 16 }} />
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
         ) : campaigns.length === 0 ? (
           <div className="p-12 text-center">

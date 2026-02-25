@@ -257,13 +257,13 @@ export interface ReportContent {
 
 export interface ReportSection {
   title: string;
-  type: 'summary' | 'metrics' | 'chart' | 'table' | 'recommendations';
+  type: 'summary' | 'metrics' | 'chart' | 'table' | 'recommendations' | 'image';
   content: any;
 }
 
 export function generateMockReportContent(templateId: string, dateRange: { start: string; end: string }): ReportContent {
   const template = reportTemplates.find(t => t.id === templateId);
-  
+
   return {
     title: template?.name || 'Marketing Report',
     subtitle: `${dateRange.start} - ${dateRange.end}`,
@@ -273,57 +273,65 @@ export function generateMockReportContent(templateId: string, dateRange: { start
         title: 'Executive Summary',
         type: 'summary',
         content: {
-          text: 'Strong week with 156 leads generated (+12% WoW) at $42 avg CPL (-8% improvement). LinkedIn continues as top performer with 52 leads at $38 CPL. One Google campaign requires attention due to 15% budget overspend.',
+          text: 'The marketing performance for this period shows significant growth in lead conversion across all tracked Google Analytics campaigns. We observed a 15% increase in total leads with a corresponding 4% decrease in average CPL. Digital transformation initiatives initiated last month are beginning to reflect in the efficiency metrics.',
         },
       },
       {
-        title: 'Key Metrics',
+        title: 'Campaign Visuals',
+        type: 'image',
+        content: {
+          url: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?q=80&w=800&auto=format&fit=crop',
+          caption: 'Performance Dashboard Visualization - Distribution of leads by acquisition channel (Google Ads vs Search Okhla).',
+        },
+      },
+      {
+        title: 'Key Metrics Breakdown',
         type: 'metrics',
         content: {
           metrics: [
-            { label: 'Total Leads', value: 156, change: 12, trend: 'up' },
-            { label: 'Avg CPL', value: '$42', change: -8, trend: 'down' },
-            { label: 'Total Spend', value: '$6,552', change: 5, trend: 'up' },
-            { label: 'ROAS', value: '3.8x', change: 15, trend: 'up' },
+            { label: 'Total Leads', value: 245, change: 15.2, trend: 'up' },
+            { label: 'Avg CPL', value: '$38.40', change: -4.1, trend: 'down' },
+            { label: 'Conversion Rate', value: '4.2%', change: 0.5, trend: 'up' },
+            { label: 'Total Spend', value: '$9,408', change: 8.3, trend: 'up' },
           ],
         },
       },
       {
-        title: 'Leads by Channel',
+        title: 'Leads by Source Breakdown',
         type: 'chart',
         content: {
           data: [
-            { name: 'Meta', value: 65, fill: 'hsl(var(--primary))' },
-            { name: 'Google', value: 42, fill: 'hsl(var(--info))' },
-            { name: 'LinkedIn', value: 52, fill: 'hsl(var(--success))' },
-            { name: 'Website', value: 18, fill: 'hsl(var(--warning))' },
+            { name: 'Direct', value: 85, fill: 'hsl(var(--primary))' },
+            { name: 'Organic Search', value: 120, fill: 'hsl(var(--info))' },
+            { name: 'Paid Ads', value: 145, fill: 'hsl(var(--success))' },
+            { name: 'Social', value: 65, fill: 'hsl(var(--warning))' },
+            { name: 'Referral', value: 32, fill: 'hsl(var(--destructive))' },
           ],
         },
       },
       {
-        title: 'Top Performing Campaigns',
+        title: 'Okhla Performance Table',
         type: 'table',
         content: {
-          headers: ['Campaign', 'Platform', 'Leads', 'CPL', 'ROAS'],
+          headers: ['Campaign Date', 'Impressions', 'Clicks', 'Leads', 'CPL'],
           rows: [
-            ['Q4 Holiday Promo', 'Meta', 28, '$35', '4.2x'],
-            ['Decision Makers', 'LinkedIn', 22, '$38', '3.8x'],
-            ['Search Brand', 'Google', 18, '$42', '3.5x'],
-            ['Retargeting', 'Meta', 15, '$28', '5.1x'],
-            ['Industry Vertical', 'LinkedIn', 12, '$45', '3.2x'],
+            ['2026-02-15', '45,200', '1,240', '42', '$32.10'],
+            ['2026-02-16', '48,150', '1,310', '45', '$31.80'],
+            ['2026-02-17', '42,900', '1,180', '38', '$34.20'],
+            ['2026-02-18', '51,400', '1,450', '52', '$29.50'],
+            ['2026-02-19', '49,800', '1,380', '48', '$30.40'],
           ],
         },
       },
       {
-        title: 'Recommendations',
+        title: 'Strategic Recommendations',
         type: 'recommendations',
         content: {
           items: [
-            'Reallocate $1,500 from Google Display to LinkedIn - 40% better CPL',
-            'Refresh TikTok creative - engagement down 40% week-over-week',
-            'Scale Meta video campaign - outperforming static by 2.3x',
-            'Follow up on 5 hot leads that haven\'t been contacted in 24+ hours',
-            'Consider increasing Q4 Holiday campaign budget before it runs out',
+            'Increase daily budget for Okhla April 2023 campaign as it maintains the lowest CPL in the region.',
+            'Review creative assets for Udhyog Vihar MOS Leads; conversion rates dropped slightly on Feb 17th.',
+            'Optimize search terms for Okhla search campaigns to reduce non-converting traffic volume.',
+            'Implement A/B testing for landing pages on Paid Search to further improve conversion rates.',
           ],
         },
       },

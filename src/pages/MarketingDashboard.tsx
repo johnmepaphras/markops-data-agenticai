@@ -105,8 +105,8 @@ export default function MarketingDashboard() {
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [currentView, setCurrentView] = useState<DashboardView>(mockDashboardViews[0]);
   const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [chartData, setChartData] = useState<any[]>([]);
   const [selectedMetricIds, setSelectedMetricIds] = useState<string[]>([
