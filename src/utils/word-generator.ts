@@ -38,6 +38,31 @@ export async function generateWordDocument(content: ReportContent): Promise<Blob
         })
     );
 
+    /**
+     * Helper to parse text with markdown-style bolding (**text**) into TextRuns
+     */
+    function parseTextToRuns(text: string): TextRun[] {
+        const runs: TextRun[] = [];
+        // Split by markdown bold pattern, keeping the delimiters in the result
+        const parts = text.split(/(\*\*[^*]+\*\*)/g);
+        for (const part of parts) {
+            if (part.startsWith("**") && part.endsWith("**")) {
+                // Apply bold and strip all accidental double stars
+                runs.push(new TextRun({
+                    text: part.replace(/\*\*/g, ""),
+                    bold: true
+                }));
+            } else {
+                // Strip all accidental double stars from regular text
+                const cleaned = part.replace(/\*\*/g, "");
+                if (cleaned) {
+                    runs.push(new TextRun({ text: cleaned }));
+                }
+            }
+        }
+        return runs;
+    }
+
     // ── Campaign Sections ────────────────────────────────────────────────────
     for (const campaign of content.campaigns) {
         // Section Heading
@@ -89,44 +114,32 @@ export async function generateWordDocument(content: ReportContent): Promise<Blob
                     })
                 );
             } else if (line.startsWith("- ") || line.startsWith("* ")) {
-                // Bullet points
+                // Bullet points - now supporting bold text inside
+                const bulletText = line.replace(/^[-*]\s*/, "");
                 children.push(
                     new Paragraph({
-                        text: line.replace(/^[-*]\s*/, ""),
+                        children: parseTextToRuns(bulletText),
                         bullet: { level: 0 },
                         spacing: { after: 80 },
                     })
                 );
             } else if (/^\d+\.\s/.test(line)) {
-                // Numbered list
+                // Numbered list - now supporting bold text inside
+                const listText = line.replace(/^\d+\.\s*/, "");
                 children.push(
                     new Paragraph({
-                        text: line.replace(/^\d+\.\s*/, ""),
+                        children: parseTextToRuns(listText),
                         bullet: { level: 0 },
                         spacing: { after: 80 },
                     })
                 );
-            } else if (line.startsWith("**") && line.endsWith("**")) {
-                // Bold paragraph (e.g., **Key insight**)
+            } else {
+                // Regular paragraph
                 children.push(
                     new Paragraph({
-                        children: [new TextRun({ text: line.replace(/\*\*/g, ""), bold: true })],
-                        spacing: { after: 100 },
+                        children: parseTextToRuns(line),
+                        spacing: { after: 100 }
                     })
-                );
-            } else {
-                // Regular paragraph — strip inline markdown bold (**text**)
-                const runs: TextRun[] = [];
-                const parts = line.split(/(\*\*[^*]+\*\*)/g);
-                for (const part of parts) {
-                    if (part.startsWith("**") && part.endsWith("**")) {
-                        runs.push(new TextRun({ text: part.replace(/\*\*/g, ""), bold: true }));
-                    } else {
-                        runs.push(new TextRun({ text: part }));
-                    }
-                }
-                children.push(
-                    new Paragraph({ children: runs, spacing: { after: 100 } })
                 );
             }
         }

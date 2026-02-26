@@ -37,9 +37,10 @@ interface DateRangePickerProps {
     value: DateRangeValue;
     onChange: (range: DateRangeValue) => void;
     className?: string;
+    align?: "left" | "right";
 }
 
-export function DateRangePicker({ value, onChange, className }: DateRangePickerProps) {
+export function DateRangePicker({ value, onChange, className, align = "left" }: DateRangePickerProps) {
     const [open, setOpen] = useState(false);
     const [activePreset, setActivePreset] = useState<string>("custom");
     const [tempRange, setTempRange] = useState<{ from: Date | undefined; to: Date | undefined }>({
@@ -68,6 +69,18 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
         return () => document.removeEventListener("mousedown", handleClick);
     }, []);
 
+    const handleApply = (rangeToApply?: { from: Date | undefined; to: Date | undefined }, presetId?: string) => {
+        const from = rangeToApply?.from || tempRange.from;
+        const to = rangeToApply?.to || tempRange.to;
+
+        if (from && to) {
+            const currentPresetId = presetId || activePreset;
+            const preset = PRESETS.find(p => p.id === currentPresetId);
+            onChange({ from, to, label: preset?.id !== "custom" ? preset?.label : undefined });
+            setOpen(false);
+        }
+    };
+
     const handlePresetClick = (preset: Preset) => {
         setActivePreset(preset.id);
         if (preset.id === "custom") {
@@ -75,14 +88,8 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
         } else if (preset.getRange) {
             const r = preset.getRange();
             setTempRange({ from: r.from, to: r.to });
-        }
-    };
-
-    const handleApply = () => {
-        if (tempRange.from && tempRange.to) {
-            const preset = PRESETS.find(p => p.id === activePreset);
-            onChange({ from: tempRange.from, to: tempRange.to, label: preset?.id !== "custom" ? preset?.label : undefined });
-            setOpen(false);
+            // Auto-apply for non-custom presets
+            handleApply({ from: r.from, to: r.to }, preset.id);
         }
     };
 
@@ -101,7 +108,10 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
 
             {/* Dropdown panel */}
             {open && (
-                <div className="absolute right-0 top-full mt-1 z-50 bg-card border rounded-xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150 flex flex-col max-h-[90vh]">
+                <div className={cn(
+                    "absolute top-full mt-1 z-[100] bg-card border rounded-xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150 flex flex-col max-h-[90vh]",
+                    align === "left" ? "left-0" : "right-0"
+                )}>
                     <div className="flex flex-col sm:flex-row overflow-hidden">
                         {/* Left: Presets list */}
                         <div className="w-52 border-r flex flex-col bg-muted/5 sm:max-h-[600px] overflow-hidden">
@@ -179,7 +189,7 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 px-4 sm:px-6 py-4 border-t bg-card/95 backdrop-blur-sm shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
                                     <Button
                                         size="sm"
-                                        onClick={handleApply}
+                                        onClick={() => handleApply()}
                                         disabled={!tempRange.from || !tempRange.to}
                                         className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-lg active:scale-95 transition-all px-6 font-bold w-full sm:w-auto"
                                     >

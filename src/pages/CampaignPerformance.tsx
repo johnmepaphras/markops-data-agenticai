@@ -24,6 +24,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DateRangePicker, DateRangeValue } from "@/components/ui/date-range-picker";
+import { startOfMonth } from "date-fns";
 import { mockCampaigns } from "@/lib/mock-data";
 
 function formatCurrency(value: number): string {
@@ -55,6 +57,11 @@ export default function CampaignPerformance() {
 
   const [startDate, setStartDate] = useState(searchParams.get("start_date") || format(subDays(new Date(), 30), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(searchParams.get("end_date") || format(new Date(), "yyyy-MM-dd"));
+
+  const [dateRangeValue, setDateRangeValue] = useState<DateRangeValue>({
+    from: new Date(startDate),
+    to: new Date(endDate),
+  });
 
 
   const { toast } = useToast();
@@ -275,26 +282,19 @@ export default function CampaignPerformance() {
                 ))}
               </SelectContent>
             </Select> */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative flex-1 sm:flex-none">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
-                <Input
-                  type="date"
-                  className="pl-9 bg-background w-full"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-              </div>
-              <span className="text-muted-foreground">to</span>
-              <div className="relative flex-1 sm:flex-none">
-                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
-                <Input
-                  type="date"
-                  className="pl-9 bg-background w-full"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <DateRangePicker
+                value={dateRangeValue}
+                align="right"
+                onChange={(range) => {
+                  const s = format(range.from, "yyyy-MM-dd");
+                  const e = format(range.to, "yyyy-MM-dd");
+                  setDateRangeValue(range);
+                  setStartDate(s);
+                  setEndDate(e);
+                  // loadCampaigns is already reactive to startDate/endDate in useEffect
+                }}
+              />
             </div>
           </div>
         </div>

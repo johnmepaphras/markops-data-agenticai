@@ -80,21 +80,12 @@ export default function CampaignDetailsPerformance() {
   const hasData = data && (data.metrics || (data.graphs && data.graphs.length > 0));
   const metrics = data?.metrics || {};
 
-  const formatMetricName = (name: string) =>
-    name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
-
-  // Helper to format metric value
-  const formatMetricValue = (key: string, val: any): string => {
-    if (typeof val !== "number") return String(val);
-    if (key.includes("spend") || key.includes("cost") || key === "cpc" || key === "cac" || key === "cpm") {
-      if (val >= 1e9) return `₹${(val / 1e9).toFixed(2)}B`;
-      if (val >= 1e6) return `₹${(val / 1e6).toFixed(2)}M`;
-      if (val >= 1e3) return `₹${(val / 1e3).toFixed(1)}K`;
-      return `₹${val.toFixed(2)}`;
-    }
-    if (key.includes("rate") || key === "ctr") return `${val.toFixed(2)}%`;
-    return val.toLocaleString("en-IN");
+  const formatMetricName = (name: string) => {
+    const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr"];
+    if (shortMetrics.includes(name.toLowerCase())) return name.toUpperCase();
+    return name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
   };
+
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -150,7 +141,7 @@ export default function CampaignDetailsPerformance() {
           ))} */}
 
           {/* Google Ads-style date picker */}
-          <DateRangePicker value={dateRange} onChange={handleDateRangeChange} />
+          <DateRangePicker value={dateRange} onChange={handleDateRangeChange} align="right" />
 
           <Button disabled={loading || !hasData} size="sm">Export</Button>
         </div>
@@ -200,14 +191,22 @@ export default function CampaignDetailsPerformance() {
         <>
           {/* KPI Cards */}
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-            {Object.entries(metrics).map(([key, val]: [string, any]) => (
-              <KPICard
-                key={key}
-                title={formatMetricName(key)}
-                value={formatMetricValue(key, val)}
-                badge={key === "active_campaigns" ? { text: "In Progress", variant: "default" } : undefined}
-              />
-            ))}
+            {Object.entries(metrics).map(([key, val]: [string, any]) => {
+              const isMonetary = key.includes("spend") || key.includes("cost") || key === "cpc" || key === "cac" || key === "cpm" || key === "budget";
+              const isPercent = key.includes("rate") || key === "ctr" || key === "conversion_rate";
+              const currencySymbol = data?.currency_symbol || data?.currency === "USD" ? "$" : "₹";
+
+              return (
+                <KPICard
+                  key={key}
+                  title={formatMetricName(key)}
+                  value={val}
+                  prefix={isMonetary ? currencySymbol : ""}
+                  suffix={isPercent ? "%" : key === "roas" ? "x" : ""}
+                  badge={key === "active_campaigns" ? { text: "In Progress", variant: "default" } : undefined}
+                />
+              );
+            })}
           </div>
 
           {/* Charts */}
@@ -227,7 +226,7 @@ export default function CampaignDetailsPerformance() {
                   <div key={metricName + "line" + index} className="border rounded-xl p-6 bg-card shadow-sm">
                     <h3 className="text-base font-semibold mb-4 flex items-center gap-2">
                       <Activity className="w-4 h-4 text-primary" />
-                      {formatMetricName(metricName)} Trend
+                      {formatMetricName(metricName)}
                     </h3>
                     <ResponsiveContainer width="100%" height={300}>
                       <LineChart data={chartData}>
@@ -256,7 +255,7 @@ export default function CampaignDetailsPerformance() {
                   <div key={metricName + "hist" + index} className="border rounded-xl p-6 bg-card shadow-sm">
                     <h3 className="text-base font-semibold mb-4 flex items-center gap-2">
                       <BarChart3 className="w-4 h-4 text-accent" />
-                      {formatMetricName(metricName)} Distribution
+                      {formatMetricName(metricName)}
                     </h3>
                     <ResponsiveContainer width="100%" height={300}>
                       <BarChart data={chartData}>

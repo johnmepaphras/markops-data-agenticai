@@ -18,6 +18,7 @@ import {
   Eye,
   MousePointer,
   CheckCircle,
+  BarChart3,
 } from "lucide-react";
 import {
   Select,
@@ -52,6 +53,8 @@ import { useClientAccess, CLIENT_VISIBLE_METRICS } from "@/lib/client-access-con
 import { DashboardService } from "@/services/dashboard.service";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { formatUSDate } from "@/lib/format-utils";
+import { DateRangePicker, DateRangeValue } from "@/components/ui/date-range-picker";
+import { startOfMonth } from "date-fns";
 
 
 const weeklyPerformanceData = [
@@ -105,13 +108,18 @@ export default function MarketingDashboard() {
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [currentView, setCurrentView] = useState<DashboardView>(mockDashboardViews[0]);
   const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
-  const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [startDate, setStartDate] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [chartData, setChartData] = useState<any[]>([]);
   const [selectedMetricIds, setSelectedMetricIds] = useState<string[]>([
     "total_spend", "total_leads", "cost_per_click", "active_campaigns"
   ]);
+
+  const [dateRangeValue, setDateRangeValue] = useState<DateRangeValue>({
+    from: startOfMonth(new Date()),
+    to: new Date(),
+  });
 
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -194,7 +202,9 @@ export default function MarketingDashboard() {
     active_campaigns: Activity,
   };
 
-  const loadDashboard = async () => {
+  const [histograms, setHistograms] = useState<any[]>([]);
+
+  const loadDashboard = async (sDate?: string, eDate?: string) => {
     try {
       setIsLoading(true);
 
@@ -202,9 +212,12 @@ export default function MarketingDashboard() {
         source_type: "google_analytics",
       };
 
-      if (startDate && endDate) {
-        params.start_date = startDate;
-        params.end_date = endDate;
+      const finalStartDate = sDate || startDate;
+      const finalEndDate = eDate || endDate;
+
+      if (finalStartDate && finalEndDate) {
+        params.start_date = finalStartDate;
+        params.end_date = finalEndDate;
       }
 
       const res = await DashboardService.getDashboard(params);
@@ -226,6 +239,12 @@ export default function MarketingDashboard() {
 
         setChartData(formatted);
       }
+
+      // Extract histograms
+      const histGraphs = data.graphs.filter(
+        (g: any) => g.graph_type === "histogram"
+      );
+      setHistograms(histGraphs);
     } catch (err) {
       console.error("Dashboard load failed", err);
     } finally {
@@ -244,17 +263,28 @@ export default function MarketingDashboard() {
       const value = m?.metric_value ?? 0;
       const name = metricId;
 
-      const title = name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
-      const isMonetary = name.includes("spend") || name.includes("cost") || name.includes("budget") || name === "cost_per_click" || name === "cpc";
+      const formatMetricName = (id: string) => {
+        const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr"];
+        if (shortMetrics.includes(id.toLowerCase())) return id.toUpperCase();
+        return id.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+      };
+
+      const title = formatMetricName(name);
+      const isMonetary = name.includes("spend") || name.includes("cost") || name.includes("budget") || name === "cost_per_click" || name === "cpc" || name === "cac";
       const isPercent = name.includes("rate") || name === "ctr";
+
+      // Find sparkline data for this metric if available in graphs
+      const metricGraph = dashboardData?.graphs?.find((g: any) => g.metric_name === name || g.metric === name);
+      const sparklineData = metricGraph?.graph_data?.y || metricGraph?.y || [];
 
       return (
         <KPICard
           key={name}
           title={title}
           value={value}
-          prefix={isMonetary ? "$" : ""}
+          prefix={isMonetary ? "₹" : ""}
           suffix={isPercent ? "%" : name === "roas" ? "x" : ""}
+          sparklineData={sparklineData.length > 0 ? sparklineData : undefined}
           badge={name === "active_campaigns" ? { text: "Active", variant: "default" } : undefined}
           animateValue={true}
           className="h-full"
@@ -270,22 +300,18 @@ export default function MarketingDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Marketing Overview</h1>
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="border rounded px-2 py-1 text-sm"
+          <div className="flex items-center gap-3 mt-2">
+            <DateRangePicker
+              value={dateRangeValue}
+              onChange={(range) => {
+                const s = format(range.from, "yyyy-MM-dd");
+                const e = format(range.to, "yyyy-MM-dd");
+                setDateRangeValue(range);
+                setStartDate(s);
+                setEndDate(e);
+                loadDashboard(s, e);
+              }}
             />
-
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="border rounded px-2 py-1 text-sm"
-            />
-
-            <Button onClick={loadDashboard}>Apply</Button>
           </div>
 
           <p className="text-muted-foreground">
@@ -375,16 +401,6 @@ export default function MarketingDashboard() {
               <Card className="xl:col-span-2">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle>Performance Over Time</CardTitle>
-                  {/* <Select value={dateRange} onValueChange={setDateRange}>
-                    <SelectTrigger className="w-[140px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="7days">Last 7 Days</SelectItem>
-                      <SelectItem value="30days">Last 30 Days</SelectItem>
-                      <SelectItem value="90days">Last 90 Days</SelectItem>
-                    </SelectContent>
-                  </Select> */}
                 </CardHeader>
                 <CardContent>
                   <div className="h-[300px] w-full flex items-center justify-center">
@@ -488,6 +504,55 @@ export default function MarketingDashboard() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Histograms Section */}
+            {histograms.length > 0 && (
+              <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {histograms.map((hist, idx) => {
+                  const mName = hist.metric_name || hist.metric;
+                  const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr"];
+                  const displayTitle = shortMetrics.includes(mName.toLowerCase())
+                    ? mName.toUpperCase()
+                    : mName.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ") + " Distribution";
+
+                  const chartData = hist.graph_data.bins.map((bin: number, i: number) => ({
+                    bin: typeof bin === "number" ? bin.toFixed(2) : bin,
+                    count: hist.graph_data.counts[i],
+                  }));
+
+                  return (
+                    <Card key={idx}>
+                      <CardHeader>
+                        <CardTitle className="text-base flex items-center gap-2">
+                          <BarChart3 className="w-4 h-4 text-primary" />
+                          {displayTitle}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="h-[200px] w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={chartData}>
+                              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                              <XAxis dataKey="bin" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} />
+                              <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                              <Tooltip
+                                contentStyle={{
+                                  backgroundColor: "hsl(var(--card))",
+                                  border: "1px solid hsl(var(--border))",
+                                  borderRadius: "8px",
+                                  fontSize: "12px"
+                                }}
+                              />
+                              <Bar dataKey="count" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </>
       )}
@@ -501,11 +566,17 @@ export default function MarketingDashboard() {
         onMetricToggle={handleMetricToggle}
         initialSelectedMetrics={selectedMetricIds}
         availableMetrics={(dashboardData?.metrics || []).length > 0
-          ? dashboardData.metrics.map((m: any) => ({
-            id: m.metric_name,
-            name: m.metric_name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" "),
-            category: "Performance"
-          }))
+          ? dashboardData.metrics.map((m: any) => {
+            const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm"];
+            const formattedName = shortMetrics.includes(m.metric_name.toLowerCase())
+              ? m.metric_name.toUpperCase()
+              : m.metric_name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+            return {
+              id: m.metric_name,
+              name: formattedName,
+              category: "Performance"
+            };
+          })
           : AVAILABLE_METRICS
         }
       />

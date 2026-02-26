@@ -91,6 +91,8 @@ export function CampaignTable({
                   <HeaderCell label="Spend" column="spend" align="right" />
                   <HeaderCell label="Leads" column="leads" align="right" />
                   <HeaderCell label="CPL" column="cpl" align="right" />
+                  <HeaderCell label="CTR" column="ctr" align="right" />
+                  <HeaderCell label="Conv. Rate" column="conversion_rate" align="right" />
                   <th className="text-right p-4 font-medium text-muted-foreground">Actions</th>
                 </tr>
               </thead>
@@ -127,6 +129,12 @@ export function CampaignTable({
                       </td>
                       <td className="p-4 text-right font-bold text-primary tabular-nums">
                         ${typeof c.cpl === 'number' ? c.cpl.toFixed(2) : "0.00"}
+                      </td>
+                      <td className="p-4 text-right tabular-nums">
+                        {typeof c.ctr === 'number' ? c.ctr.toFixed(2) : (c.metrics?.ctr ? c.metrics.ctr.toFixed(2) : "0.00")}%
+                      </td>
+                      <td className="p-4 text-right tabular-nums">
+                        {typeof c.conversion_rate === 'number' ? c.conversion_rate.toFixed(2) : (c.metrics?.conversion_rate ? c.metrics.conversion_rate.toFixed(2) : "0.00")}%
                       </td>
                       <td className="p-4 text-right">
                         <Button

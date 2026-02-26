@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Sparkline } from "./Sparkline";
 import { cn } from "@/lib/utils";
-import { TrendingUp, TrendingDown, Eye, EyeOff } from "lucide-react";
+import { TrendingUp, TrendingDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatCompactNumber, formatFullNumber } from "@/lib/format-utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -67,11 +67,14 @@ function AnimatedNumber({
     requestAnimationFrame(animate);
   }, [value, duration]);
 
-  const formattedValue = showFull
-    ? formatFullNumber(displayValue, prefix.includes("$"))
-    : formatCompactNumber(displayValue, prefix.includes("$"));
+  const currencyCode = prefix === "₹" ? "INR" : prefix === "$" ? "USD" : "INR";
+  const isCurrency = prefix === "₹" || prefix === "$";
 
-  return <span>{prefix.includes("$") ? "" : prefix}{formattedValue}{suffix}</span>;
+  const formattedValue = showFull
+    ? formatFullNumber(displayValue, isCurrency, currencyCode)
+    : formatCompactNumber(displayValue, isCurrency, currencyCode);
+
+  return <span>{isCurrency ? "" : prefix}{formattedValue}{suffix}</span>;
 }
 
 export function KPICard({
@@ -131,26 +134,6 @@ export function KPICard({
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2">
             <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    className="text-muted-foreground/40 hover:text-primary transition-colors focus:outline-none"
-                    onMouseEnter={() => setShowFull(true)}
-                    onMouseLeave={() => setShowFull(false)}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowFull(!showFull);
-                    }}
-                  >
-                    {showFull ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p className="text-xs">{showFull ? "Hide full number" : "Show full number"}</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
           </div>
           {badge && (
             <Badge variant={getBadgeVariant(badge.variant)} className="text-xs">
@@ -163,14 +146,15 @@ export function KPICard({
         <div className="space-y-1">
           <p className="text-3xl font-bold tracking-tight tabular-nums">
             {animateValue && !isNaN(numericValue) ? (
-              <AnimatedNumber value={numericValue} prefix={prefix} suffix={suffix} showFull={showFull} />
+              <AnimatedNumber value={numericValue} prefix={prefix} suffix={suffix} showFull={true} />
             ) : (
               <span>
-                {showFull
-                  ? (prefix.includes("$") ? formatFullNumber(Number(numericValue || 0), true) : prefix + formatFullNumber(Number(numericValue || 0)))
-                  : (prefix.includes("$") ? formatCompactNumber(Number(numericValue || 0), true) : prefix + formatCompactNumber(Number(numericValue || 0)))
-                }
-                {suffix}
+                {(() => {
+                  const currencyCode = prefix === "₹" ? "INR" : prefix === "$" ? "USD" : "INR";
+                  const isCurrency = prefix === "₹" || prefix === "$";
+                  const formatted = formatFullNumber(Number(numericValue || 0), isCurrency, currencyCode);
+                  return (isCurrency ? "" : prefix) + formatted + suffix;
+                })()}
               </span>
             )}
           </p>
@@ -224,7 +208,7 @@ export function KPICard({
                 <TrendingDown className="w-3.5 h-3.5" />
               ) : null}
               <span>
-                {change > 0 ? "+" : ""}{typeof change === "number" && change % 1 !== 0 ? change.toFixed(1) : change}
+                {change > 0 ? "+" : ""}{typeof change === "number" ? change.toFixed(2) : change}
                 {changeLabel?.includes("x") ? "" : "%"}
               </span>
             </div>
