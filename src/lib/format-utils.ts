@@ -2,14 +2,20 @@
  * Formats a number into a compact string representation (M, B, T).
  * @param value The numeric value to format
  * @param isCurrency Whether to prefix with currency symbol
+ * @param currencyCode The currency code to use (default INR)
  * @returns Formatted string
  */
-export function formatCompactNumber(value: number, isCurrency: boolean = false): string {
-    const formatter = new Intl.NumberFormat("en-US", {
+export function formatCompactNumber(
+    value: number,
+    isCurrency: boolean = false,
+    currencyCode: string = "INR"
+): string {
+    const locale = currencyCode === "INR" ? "en-IN" : "en-US";
+    const formatter = new Intl.NumberFormat(locale, {
         notation: "compact",
         compactDisplay: "short",
         maximumFractionDigits: 1,
-        ...(isCurrency && { style: "currency", currency: "USD" }),
+        ...(isCurrency && { style: "currency", currency: currencyCode }),
     });
 
     return formatter.format(value);
@@ -19,14 +25,20 @@ export function formatCompactNumber(value: number, isCurrency: boolean = false):
  * Formats a number with standard locale-based formatting (commas).
  * @param value The numeric value to format
  * @param isCurrency Whether to prefix with currency symbol
+ * @param currencyCode The currency code to use (default INR)
  * @returns Formatted string
  */
-export function formatFullNumber(value: number, isCurrency: boolean = false): string {
-    const formatter = new Intl.NumberFormat("en-US", {
+export function formatFullNumber(
+    value: number,
+    isCurrency: boolean = false,
+    currencyCode: string = "INR"
+): string {
+    const locale = currencyCode === "INR" ? "en-IN" : "en-US";
+    const formatter = new Intl.NumberFormat(locale, {
         style: isCurrency ? "currency" : "decimal",
-        currency: "USD",
-        minimumFractionDigits: isCurrency ? 0 : 0,
-        maximumFractionDigits: isCurrency ? 2 : 2,
+        currency: currencyCode,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
     });
 
     return formatter.format(value);

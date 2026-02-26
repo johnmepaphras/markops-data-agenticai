@@ -379,7 +379,7 @@ function SummaryBar({ report }: { report: ReportContent }) {
 
 // ── Main modal ───────────────────────────────────────────────────────────
 export function ReportViewModal({ open, onOpenChange, report, blob, templateName }: ReportViewModalProps) {
-    const [viewMode, setViewMode] = useState<'standard' | 'premium'>('standard');
+    const [viewMode, setViewMode] = useState<'standard' | 'premium'>('premium');
     if (!report) return null;
 
     const handleDownload = () => {
@@ -395,7 +395,7 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
                 {/* ── Branded Header ── */}
                 <div className="relative overflow-hidden flex-shrink-0">
                     {/* Purple gradient hero */}
-                    <div className="bg-gradient-to-r from-violet-700 via-indigo-700 to-blue-700 px-6 pt-5 pb-5">
+                    <div className="bg-gradient-to-r from-violet-700 via-indigo-700 to-blue-700 px-6 pt-5 pb-5 pr-16">
                         {/* Decorative circles */}
                         <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full bg-white/5" />
                         <div className="absolute -bottom-10 right-20 w-24 h-24 rounded-full bg-white/5" />
@@ -437,7 +437,7 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
                 {/* View Switcher Tabs */}
                 <div className="bg-white border-b px-6 flex items-center justify-between h-14">
                     <div className="flex bg-muted/50 p-1 rounded-lg border">
-                        <button
+                        {/* <button
                             onClick={() => setViewMode('standard')}
                             className={cn(
                                 "px-4 py-1.5 rounded-md text-xs font-bold transition-all",
@@ -445,7 +445,7 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
                             )}
                         >
                             STANDARD VIEW
-                        </button>
+                        </button> */}
                         <button
                             onClick={() => setViewMode('premium')}
                             className={cn(
@@ -454,7 +454,7 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
                             )}
                         >
                             <Sparkles className="w-3 h-3 text-indigo-500" />
-                            PREMIUM REDESIGN
+                            Report summary
                         </button>
                     </div>
                 </div>

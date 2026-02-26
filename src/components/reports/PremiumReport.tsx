@@ -37,6 +37,22 @@ interface PremiumReportProps {
     report: ReportContent;
 }
 
+const FormattedText: React.FC<{ text: string; className?: string }> = ({ text, className }) => {
+    if (!text) return null;
+    const parts = text.split(/(\*\*[^*]+\*\*)/g);
+    return (
+        <span className={className}>
+            {parts.map((p, i) =>
+                p.startsWith("**") && p.endsWith("**") ? (
+                    <strong key={i} className="font-black text-[#1E293B]">
+                        {p.replace(/\*\*/g, "")}
+                    </strong>
+                ) : p
+            )}
+        </span>
+    );
+};
+
 const ExecutiveInsights: React.FC<{ text: string }> = ({ text }) => {
     if (!text) return <p className="text-[#94A3B8] font-bold">No analytical insights available.</p>;
 
@@ -96,8 +112,12 @@ const ExecutiveInsights: React.FC<{ text: string }> = ({ text }) => {
                                                     {iidx % 3 === 0 ? <Zap className="w-5 h-5" /> : iidx % 3 === 1 ? <TrendingUp className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="font-black text-[#1E293B] text-sm leading-tight">{label.replace(/\*\*/g, "")}</p>
-                                                    <p className="text-[#64748B] text-xs font-medium leading-relaxed">{desc}</p>
+                                                    <p className="font-black text-[#1E293B] text-sm leading-tight">
+                                                        <FormattedText text={label} />
+                                                    </p>
+                                                    <p className="text-[#64748B] text-xs font-medium leading-relaxed">
+                                                        <FormattedText text={desc} />
+                                                    </p>
                                                 </div>
                                             </div>
                                         </div>
@@ -119,7 +139,9 @@ const ExecutiveInsights: React.FC<{ text: string }> = ({ text }) => {
                                 {section.items.map((item: string, iidx: number) => (
                                     <div key={iidx} className="flex items-start gap-3 bg-white/80 backdrop-blur-sm p-4 rounded-2xl border border-white/50">
                                         <CheckCircle2 className="w-5 h-5 text-[#10B981] mt-0.5 shrink-0" />
-                                        <p className="text-[#475569] text-sm font-bold leading-relaxed">{item.replace(/\*\*/g, "")}</p>
+                                        <p className="text-[#475569] text-sm font-bold leading-relaxed">
+                                            <FormattedText text={item} />
+                                        </p>
                                     </div>
                                 ))}
                             </div>
@@ -134,7 +156,7 @@ const ExecutiveInsights: React.FC<{ text: string }> = ({ text }) => {
                         </h4>
                         <div className="bg-[#F8FAFC] p-8 rounded-[32px] border border-[#E2E8F0]">
                             <p className="text-[#475569] font-medium leading-[1.8] text-sm">
-                                {section.items.join(" ")}
+                                <FormattedText text={section.items.join(" ")} />
                             </p>
                         </div>
                     </div>
