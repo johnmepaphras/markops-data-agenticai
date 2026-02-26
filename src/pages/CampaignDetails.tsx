@@ -125,7 +125,7 @@ export default function CampaignDetailsPerformance() {
         {/* Right side controls */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Platform filter pills */}
-          {(["all", "facebook_ads", "google_analytics", "linkedin"] as const).map(p => (
+          {/* {(["all", "facebook_ads", "google_analytics", "linkedin"] as const).map(p => (
             <Button
               key={p}
               size="sm"
@@ -147,7 +147,7 @@ export default function CampaignDetailsPerformance() {
             >
               {p === "all" ? "All" : p === "facebook_ads" ? "Meta" : p === "google_analytics" ? "Google" : "LinkedIn"}
             </Button>
-          ))}
+          ))} */}
 
           {/* Google Ads-style date picker */}
           <DateRangePicker value={dateRange} onChange={handleDateRangeChange} />

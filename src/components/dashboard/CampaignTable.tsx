@@ -3,16 +3,59 @@ import { DashboardService } from "@/services/dashboard.service";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
+interface CampaignTableProps {
+  campaigns: any[];
+  isLoading: boolean;
+  sortBy?: string;
+  sortOrder?: string;
+  onSort?: (column: string) => void;
+}
 
-const todayString = () => new Date().toISOString().split("T")[0];
-
-export function CampaignTable({ campaigns = [], isLoading }: { campaigns: any[], isLoading: boolean }) {
+export function CampaignTable({
+  campaigns = [],
+  isLoading,
+  sortBy,
+  sortOrder,
+  onSort
+}: CampaignTableProps) {
   const navigate = useNavigate();
+
+  const SortIcon = ({ column }: { column: string }) => {
+    if (sortBy !== column) return <ArrowUpDown className="ml-2 h-4 w-4 text-muted-foreground/50" />;
+    return sortOrder === "asc" ? (
+      <ArrowUp className="ml-2 h-4 w-4 text-primary" />
+    ) : (
+      <ArrowDown className="ml-2 h-4 w-4 text-primary" />
+    );
+  };
+
+  const HeaderCell = ({
+    label,
+    column,
+    align = "left",
+    sortable = true
+  }: {
+    label: string;
+    column: string;
+    align?: "left" | "right";
+    sortable?: boolean;
+  }) => (
+    <th
+      className={`p-4 font-medium text-muted-foreground ${align === "right" ? "text-right" : "text-left"} ${sortable ? "cursor-pointer hover:text-foreground transition-colors group" : ""}`}
+      onClick={() => sortable && onSort?.(column)}
+    >
+      <div className={`flex items-center ${align === "right" ? "justify-end" : "justify-start"}`}>
+        {label}
+        {sortable && <SortIcon column={column} />}
+      </div>
+    </th>
+  );
 
   return (
     <div className="space-y-4">
-      <div className="border rounded-lg overflow-hidden bg-card">
+      <div className="border rounded-lg overflow-hidden bg-card shadow-sm">
         {isLoading ? (
           /* Skeleton rows matching the table shape */
           <div className="divide-y">
@@ -41,13 +84,13 @@ export function CampaignTable({ campaigns = [], isLoading }: { campaigns: any[],
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[1000px]">
               <thead>
-                <tr className="border-b bg-muted/50">
-                  <th className="text-left p-4 font-medium text-muted-foreground">Platform</th>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Campaign Name</th>
-                  <th className="text-left p-4 font-medium text-muted-foreground">Status</th>
-                  <th className="text-right p-4 font-medium text-muted-foreground">Spend</th>
-                  <th className="text-right p-4 font-medium text-muted-foreground">Leads</th>
-                  <th className="text-right p-4 font-medium text-muted-foreground">CPL</th>
+                <tr className="border-b bg-muted/30">
+                  <HeaderCell label="Platform" column="platform" sortable={false} />
+                  <HeaderCell label="Campaign Name" column="campaign_name" />
+                  <HeaderCell label="Status" column="status" />
+                  <HeaderCell label="Spend" column="spend" align="right" />
+                  <HeaderCell label="Leads" column="leads" align="right" />
+                  <HeaderCell label="CPL" column="cpl" align="right" />
                   <th className="text-right p-4 font-medium text-muted-foreground">Actions</th>
                 </tr>
               </thead>
@@ -59,35 +102,37 @@ export function CampaignTable({ campaigns = [], isLoading }: { campaigns: any[],
                   const isLinkedIn = platform.includes("linkedin");
 
                   return (
-                    <tr key={c.campaign_id} className="border-b hover:bg-muted/30 transition-colors">
+                    <tr key={c.campaign_id} className="border-b hover:bg-muted/30 transition-colors group">
                       <td className="p-4">
                         <div className="flex items-center gap-2">
                           {isMeta && <span className="w-2 h-2 rounded-full bg-[#00bcd4]" />}
                           {isGoogle && <span className="w-2 h-2 rounded-full bg-[#4caf50]" />}
                           {isLinkedIn && <span className="w-2 h-2 rounded-full bg-[#2196f3]" />}
-                          <span className="capitalize">{platform.replace(/_ads|_analytics/g, "")}</span>
+                          <span className="capitalize text-xs font-medium px-2 py-0.5 rounded bg-muted">
+                            {platform.replace(/_ads|_analytics/g, "")}
+                          </span>
                         </div>
                       </td>
-                      <td className="p-4 font-medium truncate max-w-[200px]">{c.campaign_name}</td>
+                      <td className="p-4 font-semibold truncate max-w-[200px] text-foreground/90">{c.campaign_name}</td>
                       <td className="p-4">
-                        <span className="px-2 py-1 rounded-full text-xs bg-success/10 text-success border border-success/20">
+                        <span className="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                           Active
                         </span>
                       </td>
-                      <td className="p-4 text-right">
+                      <td className="p-4 text-right tabular-nums">
                         ${typeof c.spend === 'number' ? c.spend.toLocaleString() : "0"}
                       </td>
-                      <td className="p-4 text-right">
+                      <td className="p-4 text-right tabular-nums">
                         {c.leads?.toLocaleString() || "0"}
                       </td>
-                      <td className="p-4 text-right font-medium text-primary">
+                      <td className="p-4 text-right font-bold text-primary tabular-nums">
                         ${typeof c.cpl === 'number' ? c.cpl.toFixed(2) : "0.00"}
                       </td>
                       <td className="p-4 text-right">
                         <Button
-                          variant="ghost"
+                          variant="outline"
                           size="sm"
-                          className="h-8 px-3 text-xs"
+                          className="h-8 px-3 text-xs border-primary/20 hover:bg-primary hover:text-primary-foreground transition-all"
                           onClick={() => {
                             const today = new Date();
                             const thirtyDaysAgo = new Date();
@@ -98,7 +143,7 @@ export function CampaignTable({ campaigns = [], isLoading }: { campaigns: any[],
                             navigate(`/campaigns/${c.campaign_id}/${startStr}/${endStr}`);
                           }}
                         >
-                          View Details
+                          View
                         </Button>
                       </td>
                     </tr>
