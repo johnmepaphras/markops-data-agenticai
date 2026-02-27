@@ -146,8 +146,6 @@ export function RecentReportsTable({ reports }: RecentReportsTableProps) {
                 <TableHead>Type</TableHead>
                 <TableHead>Generated</TableHead>
                 <TableHead>By</TableHead>
-                <TableHead>Format</TableHead>
-                <TableHead>Size</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -179,16 +177,6 @@ export function RecentReportsTable({ reports }: RecentReportsTableProps) {
                   <TableCell>
                     <span className="text-sm">{report.generatedBy}</span>
                   </TableCell>
-                  <TableCell>
-                    <Badge variant="secondary" className={getFormatColor(report.format)}>
-                      {report.format}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-sm text-muted-foreground">
-                      {formatFileSize(report.fileSize)}
-                    </span>
-                  </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="icon" onClick={() => handleView(report)}>
@@ -209,7 +197,7 @@ export function RecentReportsTable({ reports }: RecentReportsTableProps) {
                             Share
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem 
+                          <DropdownMenuItem
                             className="text-destructive"
                             onClick={() => handleDelete(report)}
                           >

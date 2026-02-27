@@ -1,10 +1,10 @@
-import { 
-  Sunrise, 
-  BarChart3, 
-  Calendar, 
-  TrendingUp, 
-  Target, 
-  DollarSign, 
+import {
+  Sunrise,
+  BarChart3,
+  Calendar,
+  TrendingUp,
+  Target,
+  DollarSign,
   Users,
   Settings,
   Eye,
@@ -48,11 +48,11 @@ interface ReportTemplateCardProps {
   onSchedule: () => void;
 }
 
-export function ReportTemplateCard({ 
-  template, 
-  onPreview, 
-  onGenerate, 
-  onSchedule 
+export function ReportTemplateCard({
+  template,
+  onPreview,
+  onGenerate,
+  onSchedule
 }: ReportTemplateCardProps) {
   const Icon = iconMap[template.icon] || BarChart3;
 
@@ -63,48 +63,24 @@ export function ReportTemplateCard({
           <div className="p-3 rounded-xl bg-primary/10 group-hover:bg-primary/20 transition-colors">
             <Icon className="w-6 h-6 text-primary" />
           </div>
-          
+
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-semibold text-foreground">{template.name}</h3>
-              <Badge variant="secondary" className="shrink-0 text-xs">
-                {template.estimatedPages} {template.estimatedPages === 1 ? 'page' : 'pages'}
-              </Badge>
             </div>
-            
+
             <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
               {template.description}
             </p>
 
             <div className="mt-3 space-y-2">
-              <div className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">Includes:</span>
-              </div>
               <div className="flex flex-wrap gap-1">
                 {template.includes.slice(0, 4).map((item, idx) => (
                   <Badge key={idx} variant="outline" className="text-[10px] font-normal">
                     {item}
                   </Badge>
                 ))}
-                {template.includes.length > 4 && (
-                  <Badge variant="outline" className="text-[10px] font-normal">
-                    +{template.includes.length - 4} more
-                  </Badge>
-                )}
               </div>
-            </div>
-
-            <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
-              <span>
-                <strong>Format:</strong> {formatLabels[template.defaultFormat]}
-              </span>
-              <span className="flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                ~{template.estimatedGenerationTime}s
-              </span>
-            </div>
-            <div className="text-xs text-muted-foreground mt-1">
-              <strong>Frequency:</strong> {frequencyLabels[template.defaultFrequency]}
             </div>
           </div>
         </div>

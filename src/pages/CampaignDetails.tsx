@@ -24,6 +24,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Label,
 } from "recharts";
 
 export default function CampaignDetailsPerformance() {
@@ -81,7 +82,7 @@ export default function CampaignDetailsPerformance() {
   const metrics = data?.metrics || {};
 
   const formatMetricName = (name: string) => {
-    const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr"];
+    const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov"];
     if (shortMetrics.includes(name.toLowerCase())) return name.toUpperCase();
     return name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
   };
@@ -192,9 +193,12 @@ export default function CampaignDetailsPerformance() {
           {/* KPI Cards */}
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             {Object.entries(metrics).map(([key, val]: [string, any]) => {
-              const isMonetary = key.includes("spend") || key.includes("cost") || key === "cpc" || key === "cac" || key === "cpm" || key === "budget";
-              const isPercent = key.includes("rate") || key === "ctr" || key === "conversion_rate";
+              const isMonetary = key.includes("spend") || key.includes("cost") || key === "cpc" || key === "cac" || key === "cpm" || key === "budget" || key === "aoe" || key === "aov";
+              const isPercent = key.includes("rate") || key === "ctr" || key.includes("conversion_rate");
               const currencySymbol = data?.currency_symbol || data?.currency === "USD" ? "$" : "₹";
+
+              // Handle integer format for active campaigns
+              const decimals = key.includes("active_campaigns") ? 0 : 2;
 
               return (
                 <KPICard
@@ -229,10 +233,24 @@ export default function CampaignDetailsPerformance() {
                       {formatMetricName(metricName)}
                     </h3>
                     <ResponsiveContainer width="100%" height={300}>
-                      <LineChart data={chartData}>
+                      <LineChart data={chartData} margin={{ left: 10, right: 10, top: 10, bottom: 20 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                        <XAxis dataKey="name" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} axisLine={false} tickLine={false}>
+                          <Label value="Timeline" position="insideBottom" offset={-15} fontSize={12} />
+                        </XAxis>
+                        <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false}>
+                          <Label
+                            value={
+                              metricName.toLowerCase().includes("rate") || metricName.toLowerCase() === "ctr" ? "Value (%)"
+                                : metricName.toLowerCase().includes("spend") || metricName.toLowerCase() === "cpc" || metricName.toLowerCase() === "aoe" || metricName.toLowerCase() === "aov" || metricName.toLowerCase() === "cac" ? "Amount (₹)"
+                                  : "Value"
+                            }
+                            angle={-90}
+                            position="insideLeft"
+                            offset={10}
+                            fontSize={12}
+                          />
+                        </YAxis>
                         <Tooltip
                           contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
                         />
@@ -258,10 +276,22 @@ export default function CampaignDetailsPerformance() {
                       {formatMetricName(metricName)}
                     </h3>
                     <ResponsiveContainer width="100%" height={300}>
-                      <BarChart data={chartData}>
+                      <BarChart data={chartData} margin={{ left: 10, right: 10, top: 10, bottom: 20 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                        <XAxis dataKey="bin" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-                        <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <XAxis dataKey="bin" tick={{ fontSize: 11 }} axisLine={false} tickLine={false}>
+                          <Label
+                            value={`${formatMetricName(metricName)} Range ${metricName.toLowerCase().includes("rate") || metricName.toLowerCase() === "ctr" ? "(%)"
+                                : metricName.toLowerCase().includes("spend") || metricName.toLowerCase().includes("cost") || metricName.toLowerCase() === "aov" || metricName.toLowerCase() === "cac" ? "(₹)"
+                                  : ""
+                              }`}
+                            position="insideBottom"
+                            offset={-15}
+                            fontSize={12}
+                          />
+                        </XAxis>
+                        <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false}>
+                          <Label value="Frequency" angle={-90} position="insideLeft" offset={10} fontSize={12} />
+                        </YAxis>
                         <Tooltip
                           contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
                         />

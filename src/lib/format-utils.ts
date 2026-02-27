@@ -31,14 +31,15 @@ export function formatCompactNumber(
 export function formatFullNumber(
     value: number,
     isCurrency: boolean = false,
-    currencyCode: string = "INR"
+    currencyCode: string = "INR",
+    decimals: number = 2
 ): string {
     const locale = currencyCode === "INR" ? "en-IN" : "en-US";
     const formatter = new Intl.NumberFormat(locale, {
         style: isCurrency ? "currency" : "decimal",
         currency: currencyCode,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
     });
 
     return formatter.format(value);

@@ -46,6 +46,8 @@ export interface ReportContent {
     subtitle: string;
     dateRange: string;
     campaigns: CampaignResult[];
+    response?: string;
+    summaryMetrics?: ParsedMetrics;
     generatedAt: string;
 }
 
@@ -170,13 +172,30 @@ export class ReportService {
             }
         }
 
+        // Calculate Summary Metrics
+        const summaryMetrics: ParsedMetrics = {
+            total_spend: results.reduce((sum, r) => sum + (r.metrics.total_spend || 0), 0),
+            total_leads: results.reduce((sum, r) => sum + (r.metrics.total_leads || 0), 0),
+            total_clicks: results.reduce((sum, r) => sum + (r.metrics.total_clicks || r.metrics.clicks || 0), 0),
+        };
+
+        // Derived metrics
+        if (summaryMetrics.total_clicks > 0) {
+            summaryMetrics.cpc = summaryMetrics.total_spend / summaryMetrics.total_clicks;
+        }
+        if (summaryMetrics.total_leads > 0) {
+            summaryMetrics.cac = summaryMetrics.total_spend / summaryMetrics.total_leads;
+        }
+
         onProgress?.(95, "Building report...");
 
         return {
-            title: "Campaign Performance Report",
+            title: "Performance Report",
             subtitle: `${format(options.dateRange.from, "MMM d, yyyy")} – ${format(options.dateRange.to, "MMM d, yyyy")}`,
             dateRange: `${startDate} to ${endDate}`,
             campaigns: results,
+            response: results.map(r => r.analysis).join("\n\n"),
+            summaryMetrics,
             generatedAt: new Date().toISOString(),
         };
     }

@@ -6,9 +6,33 @@ import {
     HeadingLevel,
     AlignmentType,
     PageBreak,
+    Table,
+    TableRow,
+    TableCell,
+    BorderStyle,
+    WidthType,
+    VerticalAlign,
 } from "docx";
 import { saveAs } from "file-saver";
 import { ReportContent } from "@/services/report.service";
+
+const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 0
+    }).format(val);
+};
+
+const formatNumber = (val: number) => {
+    return new Intl.NumberFormat('en-IN').format(val);
+};
+
+const formatMetricName = (name: string) => {
+    const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov"];
+    if (shortMetrics.includes(name.toLowerCase())) return name.toUpperCase();
+    return name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+};
 
 /**
  * Generates a Word document from AI-analyzed report content
@@ -22,6 +46,7 @@ export async function generateWordDocument(content: ReportContent): Promise<Blob
             text: content.title,
             heading: HeadingLevel.TITLE,
             alignment: AlignmentType.CENTER,
+            spacing: { before: 1000 },
         }),
         new Paragraph({
             text: content.subtitle,
@@ -43,17 +68,14 @@ export async function generateWordDocument(content: ReportContent): Promise<Blob
      */
     function parseTextToRuns(text: string): TextRun[] {
         const runs: TextRun[] = [];
-        // Split by markdown bold pattern, keeping the delimiters in the result
         const parts = text.split(/(\*\*[^*]+\*\*)/g);
         for (const part of parts) {
             if (part.startsWith("**") && part.endsWith("**")) {
-                // Apply bold and strip all accidental double stars
                 runs.push(new TextRun({
                     text: part.replace(/\*\*/g, ""),
                     bold: true
                 }));
             } else {
-                // Strip all accidental double stars from regular text
                 const cleaned = part.replace(/\*\*/g, "");
                 if (cleaned) {
                     runs.push(new TextRun({ text: cleaned }));
@@ -63,9 +85,49 @@ export async function generateWordDocument(content: ReportContent): Promise<Blob
         return runs;
     }
 
+    // ── Summary Metrics ──────────────────────────────────────────────────────
+    if (content.summaryMetrics) {
+        children.push(
+            new Paragraph({
+                text: "Executive Performance Summary",
+                heading: HeadingLevel.HEADING_1,
+                spacing: { before: 400, after: 200 },
+            }),
+            new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                rows: [
+                    new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Metric", bold: true })] })] }),
+                            new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Consolidated Value", bold: true })] })] }),
+                        ],
+                    }),
+                    new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph({ text: "Total Spend" })] }),
+                            new TableCell({ children: [new Paragraph({ text: formatCurrency(content.summaryMetrics.total_spend || 0) })] }),
+                        ],
+                    }),
+                    new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph({ text: "Total Leads" })] }),
+                            new TableCell({ children: [new Paragraph({ text: formatNumber(content.summaryMetrics.total_leads || 0) })] }),
+                        ],
+                    }),
+                    new TableRow({
+                        children: [
+                            new TableCell({ children: [new Paragraph({ text: "Avg CAC" })] }),
+                            new TableCell({ children: [new Paragraph({ text: formatCurrency(content.summaryMetrics.cac || 0) })] }),
+                        ],
+                    }),
+                ],
+            }),
+            new Paragraph({ text: "", spacing: { after: 400 } })
+        );
+    }
+
     // ── Campaign Sections ────────────────────────────────────────────────────
     for (const campaign of content.campaigns) {
-        // Section Heading
         children.push(
             new Paragraph({
                 text: campaign.campaign_name,
@@ -76,88 +138,108 @@ export async function generateWordDocument(content: ReportContent): Promise<Blob
                 children: [
                     new TextRun({ text: `Campaign ID: `, bold: true }),
                     new TextRun({ text: campaign.campaign_id }),
+                    new TextRun({ text: ` | Platform: `, bold: true }),
+                    new TextRun({ text: campaign.source_type || "N/A" }),
                 ],
                 spacing: { after: 200 },
             })
         );
 
-        // Split analysis into paragraphs
-        const paragraphs = campaign.analysis
-            .split(/\n+/)
-            .map(line => line.trim())
-            .filter(Boolean);
+        // Individual Campaign Metrics Table
+        const campaignMetrics = campaign.metrics || {};
+        const metricRows = Object.entries(campaignMetrics)
+            .filter(([_, v]) => typeof v === 'number')
+            .map(([k, v]) => {
+                const name = formatMetricName(k);
+                let value = String(v);
+                if (k.includes("spend") || k.includes("cost") || ["cpc", "cac", "cpm", "aov", "aoe"].includes(k.toLowerCase())) {
+                    value = formatCurrency(v as number);
+                } else if (k.includes("rate") || k.toLowerCase() === "ctr") {
+                    value = (v as number).toFixed(2) + "%";
+                } else {
+                    value = formatNumber(v as number);
+                }
+
+                return new TableRow({
+                    children: [
+                        new TableCell({ children: [new Paragraph({ text: name })] }),
+                        new TableCell({ children: [new Paragraph({ text: value })] }),
+                    ]
+                });
+            });
+
+        if (metricRows.length > 0) {
+            children.push(
+                new Paragraph({ text: "Performance Data", heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }),
+                new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    rows: [
+                        new TableRow({
+                            children: [
+                                new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Metric", bold: true })] })] }),
+                                new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Value", bold: true })] })] }),
+                            ],
+                        }),
+                        ...metricRows
+                    ],
+                }),
+                new Paragraph({ text: "", spacing: { after: 200 } })
+            );
+        }
+
+        // Analysis
+        children.push(new Paragraph({ text: "Strategic Analysis", heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
+        const paragraphs = campaign.analysis.split(/\n+/).map(line => line.trim()).filter(Boolean);
 
         for (const line of paragraphs) {
-            // Detect Markdown headings (## or ###)
             if (line.startsWith("### ")) {
-                children.push(
-                    new Paragraph({
-                        text: line.replace(/^###\s*/, ""),
-                        heading: HeadingLevel.HEADING_3,
-                        spacing: { before: 200, after: 100 },
-                    })
-                );
+                children.push(new Paragraph({ text: line.replace(/^###\s*/, ""), heading: HeadingLevel.HEADING_3, spacing: { before: 150, after: 80 } }));
             } else if (line.startsWith("## ")) {
-                children.push(
-                    new Paragraph({
-                        text: line.replace(/^##\s*/, ""),
-                        heading: HeadingLevel.HEADING_2,
-                        spacing: { before: 300, after: 150 },
-                    })
-                );
-            } else if (line.startsWith("# ")) {
-                children.push(
-                    new Paragraph({
-                        text: line.replace(/^#\s*/, ""),
-                        heading: HeadingLevel.HEADING_1,
-                        spacing: { before: 400, after: 200 },
-                    })
-                );
+                children.push(new Paragraph({ text: line.replace(/^##\s*/, ""), heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
             } else if (line.startsWith("- ") || line.startsWith("* ")) {
-                // Bullet points - now supporting bold text inside
-                const bulletText = line.replace(/^[-*]\s*/, "");
-                children.push(
-                    new Paragraph({
-                        children: parseTextToRuns(bulletText),
-                        bullet: { level: 0 },
-                        spacing: { after: 80 },
-                    })
-                );
-            } else if (/^\d+\.\s/.test(line)) {
-                // Numbered list - now supporting bold text inside
-                const listText = line.replace(/^\d+\.\s*/, "");
-                children.push(
-                    new Paragraph({
-                        children: parseTextToRuns(listText),
-                        bullet: { level: 0 },
-                        spacing: { after: 80 },
-                    })
-                );
+                children.push(new Paragraph({ children: parseTextToRuns(line.replace(/^[-*]\s*/, "")), bullet: { level: 0 }, spacing: { after: 60 } }));
             } else {
-                // Regular paragraph
-                children.push(
-                    new Paragraph({
-                        children: parseTextToRuns(line),
-                        spacing: { after: 100 }
-                    })
-                );
+                children.push(new Paragraph({ children: parseTextToRuns(line), spacing: { after: 80 } }));
             }
         }
 
-        // Page break between campaigns
+        // Graph Data Points
+        if (campaign.graphs && campaign.graphs.length > 0) {
+            children.push(new Paragraph({ text: "Data Visualization Points", heading: HeadingLevel.HEADING_2, spacing: { before: 300, after: 150 } }));
+            for (const graph of campaign.graphs) {
+                const name = formatMetricName(graph.metric);
+                const xArr = graph.x || [];
+                const yArr = graph.y || [];
+
+                if (xArr.length > 0) {
+                    children.push(
+                        new Paragraph({
+                            children: [new TextRun({ text: `${name} (${graph.type})`, bold: true })],
+                            spacing: { before: 100 }
+                        }),
+                        new Paragraph({
+                            children: [new TextRun({ text: `Timeline: ${xArr.join(", ")}`, size: 18 })],
+                            spacing: { after: 50 }
+                        }),
+                        new Paragraph({
+                            children: [new TextRun({ text: `Values: ${yArr.join(", ")}`, size: 18 })],
+                            spacing: { after: 150 }
+                        })
+                    );
+                }
+            }
+        }
+
         children.push(new Paragraph({ children: [new PageBreak()] }));
     }
 
     const doc = new Document({
-        sections: [{ properties: {}, children }],
+        sections: [{ properties: { page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } }, children }],
     });
 
     return await Packer.toBlob(doc);
 }
 
-/**
- * Triggers browser download of a Blob
- */
 export async function downloadDocument(blob: Blob, fileName: string) {
     saveAs(blob, fileName);
 }
