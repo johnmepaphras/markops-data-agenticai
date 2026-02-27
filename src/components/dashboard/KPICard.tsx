@@ -35,13 +35,15 @@ function AnimatedNumber({
   prefix = "",
   suffix = "",
   duration = 800,
-  showFull = false
+  showFull = false,
+  decimals = 2
 }: {
   value: number;
   prefix?: string;
   suffix?: string;
   duration?: number;
   showFull?: boolean;
+  decimals?: number;
 }) {
   const [displayValue, setDisplayValue] = useState(0);
 
@@ -71,7 +73,7 @@ function AnimatedNumber({
   const isCurrency = prefix === "₹" || prefix === "$";
 
   const formattedValue = showFull
-    ? formatFullNumber(displayValue, isCurrency, currencyCode)
+    ? formatFullNumber(displayValue, isCurrency, currencyCode, decimals)
     : formatCompactNumber(displayValue, isCurrency, currencyCode);
 
   return <span>{isCurrency ? "" : prefix}{formattedValue}{suffix}</span>;
@@ -115,6 +117,7 @@ export function KPICard({
     }
   };
 
+  const isIntegerMetric = title.toLowerCase().includes("active campaigns");
   const numericValue = typeof value === "string"
     ? parseFloat(value.replace(/[^0-9.-]/g, ""))
     : value;
@@ -146,13 +149,24 @@ export function KPICard({
         <div className="space-y-1">
           <p className="text-3xl font-bold tracking-tight tabular-nums">
             {animateValue && !isNaN(numericValue) ? (
-              <AnimatedNumber value={numericValue} prefix={prefix} suffix={suffix} showFull={true} />
+              <AnimatedNumber
+                value={numericValue}
+                prefix={prefix}
+                suffix={suffix}
+                showFull={true}
+                decimals={isIntegerMetric ? 0 : 2}
+              />
             ) : (
               <span>
                 {(() => {
                   const currencyCode = prefix === "₹" ? "INR" : prefix === "$" ? "USD" : "INR";
                   const isCurrency = prefix === "₹" || prefix === "$";
-                  const formatted = formatFullNumber(Number(numericValue || 0), isCurrency, currencyCode);
+                  const formatted = formatFullNumber(
+                    Number(numericValue || 0),
+                    isCurrency,
+                    currencyCode,
+                    isIntegerMetric ? 0 : 2
+                  );
                   return (isCurrency ? "" : prefix) + formatted + suffix;
                 })()}
               </span>

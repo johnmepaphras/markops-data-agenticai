@@ -60,7 +60,7 @@ export function CampaignTable({
           /* Skeleton rows matching the table shape */
           <div className="divide-y">
             <div className="flex gap-4 px-4 py-3 bg-muted/50">
-              {[80, 200, 80, 80, 80, 80, 100].map((w, i) => (
+              {[80, 250, 80, 100].map((w, i) => (
                 <div key={i} style={{ minWidth: w }} className="flex-1">
                   <Skeleton className="h-4 w-full" />
                 </div>
@@ -68,7 +68,7 @@ export function CampaignTable({
             </div>
             {Array.from({ length: 5 }).map((_, ri) => (
               <div key={ri} className="flex gap-4 px-4 py-4 items-center">
-                {[80, 200, 80, 80, 80, 80, 100].map((w, ci) => (
+                {[80, 250, 80, 100].map((w, ci) => (
                   <div key={ci} style={{ minWidth: w }} className="flex-1">
                     <Skeleton className={`h-${ci === 1 ? 5 : 4} w-full`} style={{ height: ci === 1 ? 20 : 16 }} />
                   </div>
@@ -88,11 +88,6 @@ export function CampaignTable({
                   <HeaderCell label="Platform" column="platform" sortable={false} />
                   <HeaderCell label="Campaign Name" column="campaign_name" />
                   <HeaderCell label="Status" column="status" />
-                  <HeaderCell label="Spend" column="spend" align="right" />
-                  <HeaderCell label="Leads" column="leads" align="right" />
-                  <HeaderCell label="CPL" column="cpl" align="right" />
-                  <HeaderCell label="CTR" column="ctr" align="right" />
-                  <HeaderCell label="Conv. Rate" column="conversion_rate" align="right" />
                   <th className="text-right p-4 font-medium text-muted-foreground">Actions</th>
                 </tr>
               </thead>
@@ -115,26 +110,11 @@ export function CampaignTable({
                           </span>
                         </div>
                       </td>
-                      <td className="p-4 font-semibold truncate max-w-[200px] text-foreground/90">{c.campaign_name}</td>
+                      <td className="p-4 font-semibold truncate max-w-[250px] text-foreground/90">{c.campaign_name}</td>
                       <td className="p-4">
                         <span className="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                           Active
                         </span>
-                      </td>
-                      <td className="p-4 text-right tabular-nums">
-                        ${typeof c.spend === 'number' ? c.spend.toLocaleString() : "0"}
-                      </td>
-                      <td className="p-4 text-right tabular-nums">
-                        {c.leads?.toLocaleString() || "0"}
-                      </td>
-                      <td className="p-4 text-right font-bold text-primary tabular-nums">
-                        ${typeof c.cpl === 'number' ? c.cpl.toFixed(2) : "0.00"}
-                      </td>
-                      <td className="p-4 text-right tabular-nums">
-                        {typeof c.ctr === 'number' ? c.ctr.toFixed(2) : (c.metrics?.ctr ? c.metrics.ctr.toFixed(2) : "0.00")}%
-                      </td>
-                      <td className="p-4 text-right tabular-nums">
-                        {typeof c.conversion_rate === 'number' ? c.conversion_rate.toFixed(2) : (c.metrics?.conversion_rate ? c.metrics.conversion_rate.toFixed(2) : "0.00")}%
                       </td>
                       <td className="p-4 text-right">
                         <Button

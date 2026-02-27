@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { format } from "date-fns";
 import {
     Download,
@@ -18,6 +19,10 @@ import {
     CheckCircle2,
     Zap,
     Brain,
+    FileSpreadsheet,
+    FileText,
+    MousePointerClick,
+    ExternalLink,
 } from "lucide-react";
 import {
     Dialog,
@@ -30,14 +35,14 @@ import { Separator } from "@/components/ui/separator";
 import { ReportContent, CampaignResult } from "@/services/report.service";
 import { downloadDocument } from "@/utils/word-generator";
 import { cn } from "@/lib/utils";
-import { PremiumReport } from "./PremiumReport";
+import PremiumReport from "./PremiumReport";
 import {
     BarChart,
     Bar,
     XAxis,
     YAxis,
     CartesianGrid,
-    Tooltip,
+    Tooltip as ChartTooltip,
     ResponsiveContainer,
     RadarChart,
     Radar,
@@ -59,13 +64,23 @@ interface ReportViewModalProps {
 function fmt(key: string, val: number): string {
     if (isNaN(val) || val == null) return "—";
     const k = key.toLowerCase();
-    if (k.includes("spend") || k.includes("cpc") || k.includes("cpm") || k.includes("cac")) {
+
+    // Currencies: Spend, CPC, CPM, CAC, AOE, AOV
+    if (k.includes("spend") || k.includes("cpc") || k.includes("cpm") || k.includes("cac") || k.includes("aoe") || k.includes("aov")) {
         if (val >= 1e9) return `₹${(val / 1e9).toFixed(2)}B`;
         if (val >= 1e6) return `₹${(val / 1e6).toFixed(2)}M`;
         if (val >= 1e3) return `₹${(val / 1e3).toFixed(1)}K`;
         return `₹${val.toFixed(2)}`;
     }
+
+    // Percentages
     if (k.includes("rate") || k.includes("ctr") || k === "conversion_rate") return `${val.toFixed(2)}%`;
+
+    // Integers: Active Campaigns
+    if (k.includes("active_campaigns") || k === "leads" || k.includes("total_leads")) {
+        return Math.round(val).toLocaleString("en-IN");
+    }
+
     if (val >= 1e6) return `${(val / 1e6).toFixed(1)}M`;
     if (val >= 1e3) return `${(val / 1e3).toFixed(1)}K`;
     return val.toLocaleString("en-IN");
@@ -84,6 +99,8 @@ const METRIC_CFG: Record<string, {
     cac: { label: "Acq. Cost", icon: Target, gradient: "from-pink-500 to-rose-600", text: "text-pink-600 dark:text-pink-400", bar: "#ec4899" },
     cpm: { label: "CPM", icon: Activity, gradient: "from-indigo-500 to-blue-600", text: "text-indigo-600 dark:text-indigo-400", bar: "#6366f1" },
     active_campaigns: { label: "Active Campaigns", icon: CheckCircle2, gradient: "from-green-500 to-emerald-600", text: "text-green-600 dark:text-green-400", bar: "#22c55e" },
+    aoe: { label: "AOE", icon: DollarSign, gradient: "from-amber-500 to-orange-600", text: "text-amber-600 dark:text-amber-400", bar: "#f59e0b" },
+    aov: { label: "AOV", icon: MousePointerClick, gradient: "from-purple-500 to-fuchsia-600", text: "text-purple-600 dark:text-purple-400", bar: "#a855f7" },
 };
 
 const CHART_COLORS = ["#6366f1", "#10b981", "#f97316", "#8b5cf6", "#14b8a6", "#ec4899", "#3b82f6", "#22c55e"];
@@ -181,10 +198,11 @@ const BarTooltip = ({ active, payload }: any) => {
 // ── Single campaign card ─────────────────────────────────────────────────
 function CampaignCard({ campaign, index }: { campaign: CampaignResult; index: number }) {
     const [open, setOpen] = useState(true);
-    const sections = parseSections(campaign.analysis);
-    const metricEntries = Object.entries(campaign.metrics).filter(([k]) => METRIC_CFG[k] && typeof campaign.metrics[k] === "number");
-    const barData = buildBarData(campaign.metrics);
-    const radarData = buildRadarData(campaign.metrics);
+    const sections = parseSections(campaign.analysis || "");
+    const metrics = campaign.metrics || {};
+    const metricEntries = Object.entries(metrics).filter(([k]) => METRIC_CFG[k] && typeof metrics[k] === "number");
+    const barData = buildBarData(metrics);
+    const radarData = buildRadarData(metrics);
     const accentColors = ["from-blue-600 to-indigo-600", "from-violet-600 to-purple-600", "from-emerald-600 to-teal-600", "from-orange-500 to-rose-500"];
     const accent = accentColors[index % accentColors.length];
 
@@ -271,7 +289,7 @@ function CampaignCard({ campaign, index }: { campaign: CampaignResult; index: nu
                                             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                                             <XAxis dataKey="name" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                                             <YAxis hide />
-                                            <Tooltip content={<BarTooltip />} cursor={{ fill: "hsl(var(--accent))", radius: 6 }} />
+                                            <ChartTooltip content={<BarTooltip />} cursor={{ fill: 'hsl(var(--muted-foreground)/0.05)', radius: 4 }} />
                                             <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                                                 {barData.map((d, i) => (
                                                     <Cell key={i} fill={`url(#bar-grad-${index}-${i})`} />
@@ -344,11 +362,12 @@ function CampaignCard({ campaign, index }: { campaign: CampaignResult; index: nu
 function SummaryBar({ report }: { report: ReportContent }) {
     const totals: Record<string, number> = {};
     for (const c of report.campaigns) {
-        for (const [k, v] of Object.entries(c.metrics)) {
+        const metrics = c.metrics || {};
+        for (const [k, v] of Object.entries(metrics)) {
             if (typeof v === "number") totals[k] = (totals[k] ?? 0) + v;
         }
     }
-    const keys = ["total_spend", "total_leads", "ctr", "conversion_rate"].filter(k => totals[k] != null);
+    const keys = ["total_spend", "total_leads", "ctr", "conversion_rate", "aoe", "aov"].filter(k => totals[k] != null);
     if (keys.length === 0) return null;
     return (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
@@ -368,7 +387,7 @@ function SummaryBar({ report }: { report: ReportContent }) {
                             {fmt(k, avg)}
                         </p>
                         <p className="text-[10px] opacity-70">
-                            {report.campaigns.length > 1 ? `across ${report.campaigns.length} campaigns` : report.campaigns[0]?.campaign_name.slice(0, 22)}
+                            {report.campaigns.length > 1 ? `across ${report.campaigns.length} campaigns` : (report.campaigns[0]?.campaign_name || "Campaign").slice(0, 22)}
                         </p>
                     </div>
                 );
@@ -389,13 +408,115 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
         }
     };
 
+    const formatCurrency = (val: number) => {
+        return new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR',
+            maximumFractionDigits: 0
+        }).format(val);
+    };
+
+    const formatCsvValue = (val: any) => {
+        if (val === null || val === undefined) return '""';
+        const str = String(val).replace(/"/g, '""').replace(/\n/g, ' ');
+        return `"${str}"`;
+    };
+
+    const handleExcelDownload = () => {
+        if (!report) return;
+
+        // CSV Generation
+        const summary = report.summaryMetrics ? [
+            [formatCsvValue("EXECUTIVE PERFORMANCE SUMMARY")],
+            ["Total Spend", "Total Leads", "Avg CAC"].map(formatCsvValue),
+            [
+                formatCurrency(report.summaryMetrics.total_spend || 0),
+                report.summaryMetrics.total_leads || 0,
+                formatCurrency(report.summaryMetrics.cac || 0)
+            ].map(formatCsvValue),
+            []
+        ] : [];
+
+        const graphDataRows: any[][] = [];
+        report.campaigns.forEach(c => {
+            if (c.graphs && c.graphs.length > 0) {
+                graphDataRows.push([]);
+                graphDataRows.push([formatCsvValue(`GRAPH DATA: ${c.campaign_name}`)]);
+                c.graphs.forEach(g => {
+                    if (g.x && g.x.length > 0) {
+                        graphDataRows.push([formatCsvValue(`${g.metric} (${g.type})`)]);
+                        graphDataRows.push([formatCsvValue("Timeline"), ...g.x.map(formatCsvValue)]);
+                        graphDataRows.push([formatCsvValue("Values"), ...g.y!.map(formatCsvValue)]);
+                    }
+                });
+            }
+        });
+
+        const headers = [
+            "Campaign Name", "ID", "Platform",
+            "Spend (₹)", "Leads", "CTR (%)", "CPC (₹)", "Conv. Rate (%)",
+            "ROAS", "CAC (₹)", "CPM (₹)", "AOV (₹)", "Analysis"
+        ].map(formatCsvValue);
+
+        const rows = report.campaigns.map(c => {
+            const m = c.metrics || {};
+            return [
+                c.campaign_name,
+                c.campaign_id,
+                c.source_type || 'N/A',
+                m.total_spend || 0,
+                m.total_leads || 0,
+                m.ctr || 0,
+                m.cpc || m.cost_per_click || 0,
+                m.conversion_rate || 0,
+                m.roas || 0,
+                m.cac || 0,
+                m.cpm || 0,
+                m.aov || 0,
+                c.analysis || ""
+            ].map(formatCsvValue);
+        });
+
+        // Add Analysis row
+        const csvRows = [
+            ...summary,
+            ["DETAILED CAMPAIGN PERFORMANCE"].map(formatCsvValue),
+            headers,
+            ...rows,
+            [],
+            [formatCsvValue("AGGREGATED AI ANALYSIS SUMMARY")],
+            [formatCsvValue(report.response || "")],
+            ...graphDataRows
+        ];
+
+        const csvContent = csvRows.map(row => row.join(",")).join("\n");
+        const csvBlob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(csvBlob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `${report.title.replace(/\s+/g, "_")}_${format(new Date(), "yyyyMMdd")}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-[95vw] w-full max-h-[96vh] flex flex-col p-0 overflow-hidden bg-white">
                 {/* ── Branded Header ── */}
                 <div className="relative overflow-hidden flex-shrink-0">
                     {/* Purple gradient hero */}
-                    <div className="bg-gradient-to-r from-violet-700 via-indigo-700 to-blue-700 px-6 pt-5 pb-5 pr-16">
+                    <div className="bg-gradient-to-r from-violet-700 via-indigo-700 to-blue-700 px-6 pt-5 pb-5 pr-16 text-white">
+                        <div className="absolute top-0 right-0 p-4">
+                            {/* <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onOpenChange(false)}
+                                className="text-white hover:bg-white/20"
+                            >
+                                ✕
+                            </Button> */}
+                        </div>
                         {/* Decorative circles */}
                         <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full bg-white/5" />
                         <div className="absolute -bottom-10 right-20 w-24 h-24 rounded-full bg-white/5" />
@@ -415,17 +536,48 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
                                     <span>📊 {report.campaigns.length} campaign{report.campaigns.length !== 1 ? "s" : ""}</span>
                                 </div>
                             </div>
-                            <div className="flex flex-col gap-2 flex-shrink-0">
-                                {blob && (
+                            <div className="flex flex-row items-center gap-2 flex-shrink-0 mt-8">
+                                <div className="flex items-center gap-3">
                                     <Button
                                         size="sm"
-                                        onClick={handleDownload}
-                                        className="bg-white text-indigo-700 hover:bg-white/90 font-semibold gap-1.5 shadow-lg"
+                                        onClick={handleExcelDownload}
+                                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 shadow-lg border-0"
                                     >
-                                        <Download className="w-4 h-4" />
-                                        Download
+                                        <FileSpreadsheet className="w-4 h-4" />
+                                        XL Export
                                     </Button>
-                                )}
+
+                                    {blob && (
+                                        <Button
+                                            size="sm"
+                                            onClick={handleDownload}
+                                            className="bg-white text-indigo-700 hover:bg-white/90 font-semibold gap-1.5 shadow-lg"
+                                        >
+                                            <FileText className="w-4 h-4" />
+                                            Word Export
+                                        </Button>
+                                    )}
+
+                                    <TooltipProvider>
+                                        <Tooltip>
+                                            <div className="flex items-center">
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        size="sm"
+                                                        disabled
+                                                        className="bg-white/10 text-white/50 cursor-not-allowed border-white/10 gap-1.5"
+                                                    >
+                                                        <Download className="w-4 h-4" />
+                                                        PDF (Soon)
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>PDF export is coming soon!</p>
+                                                </TooltipContent>
+                                            </div>
+                                        </Tooltip>
+                                    </TooltipProvider>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -444,7 +596,7 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
                                 viewMode === 'standard' ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
-                            STANDARD VIEW
+                            CAMPAIGN BREAKDOWN
                         </button> */}
                         <button
                             onClick={() => setViewMode('premium')}
@@ -454,7 +606,7 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
                             )}
                         >
                             <Sparkles className="w-3 h-3 text-indigo-500" />
-                            Report summary
+                            REPORT SUMMARY
                         </button>
                     </div>
                 </div>

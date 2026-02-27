@@ -41,6 +41,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  Label,
 } from "recharts";
 import { MetricCardsGridSkeleton, ChartSkeleton } from "@/components/ui/loading-skeletons";
 import { mockCampaigns } from "@/lib/mock-data";
@@ -92,6 +93,12 @@ const recentActivity = [
     time: "1 day ago",
   },
 ];
+
+const formatMetricName = (id: string) => {
+  const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov"];
+  if (shortMetrics.includes(id.toLowerCase())) return id.toUpperCase();
+  return id.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+};
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -263,14 +270,8 @@ export default function MarketingDashboard() {
       const value = m?.metric_value ?? 0;
       const name = metricId;
 
-      const formatMetricName = (id: string) => {
-        const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr"];
-        if (shortMetrics.includes(id.toLowerCase())) return id.toUpperCase();
-        return id.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
-      };
-
       const title = formatMetricName(name);
-      const isMonetary = name.includes("spend") || name.includes("cost") || name.includes("budget") || name === "cost_per_click" || name === "cpc" || name === "cac";
+      const isMonetary = name.includes("spend") || name.includes("cost") || name.includes("budget") || name === "cost_per_click" || name === "cpc" || name === "cac" || name === "aoe" || name === "aov";
       const isPercent = name.includes("rate") || name === "ctr";
 
       // Find sparkline data for this metric if available in graphs
@@ -427,10 +428,23 @@ export default function MarketingDashboard() {
                             interval={0}
                           />
                           <YAxis
-                            tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
-                            tickLine={false}
                             axisLine={false}
-                          />
+                            tickLine={false}
+                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                          >
+                            <Label
+                              value={
+                                dashboardData?.graphs?.find((g: any) => g.graph_type === "line")?.metric_name?.toLowerCase()?.includes("rate") ? "Performance (%)"
+                                  : "Value"
+                              }
+                              angle={-90}
+                              position="insideLeft"
+                              offset={-5}
+                              fill="hsl(var(--muted-foreground))"
+                              fontSize={14}
+                              fontWeight={600}
+                            />
+                          </YAxis>
                           <Tooltip
                             contentStyle={{
                               backgroundColor: "hsl(var(--card))",
@@ -510,10 +524,14 @@ export default function MarketingDashboard() {
               <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {histograms.map((hist, idx) => {
                   const mName = hist.metric_name || hist.metric;
-                  const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr"];
+                  const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe"];
                   const displayTitle = shortMetrics.includes(mName.toLowerCase())
-                    ? mName.toUpperCase()
-                    : mName.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ") + " Distribution";
+                    ? mName.toUpperCase() : mName === "budget" ? "Budget"
+                      : mName.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+
+                  const unit = mName.toLowerCase().includes("rate") || mName.toLowerCase() === "ctr" ? "(%)"
+                    : mName.toLowerCase().includes("spend") || mName.toLowerCase() === "cpc" || mName.toLowerCase() === "aoe" || mName.toLowerCase() === "cac" ? "(₹)"
+                      : "(Count)";
 
                   const chartData = hist.graph_data.bins.map((bin: number, i: number) => ({
                     bin: typeof bin === "number" ? bin.toFixed(2) : bin,
@@ -533,8 +551,20 @@ export default function MarketingDashboard() {
                           <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={chartData}>
                               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                              <XAxis dataKey="bin" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} />
-                              <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                              <XAxis dataKey="bin" tick={{ fontSize: 9 }} axisLine={false} tickLine={false}>
+                                <Label
+                                  value={`${formatMetricName(hist.metric_name || hist.metric)} Range ${(hist.metric_name || hist.metric).toLowerCase().includes("rate") || (hist.metric_name || hist.metric).toLowerCase() === "ctr" ? "(%)"
+                                    : (hist.metric_name || hist.metric).toLowerCase().includes("spend") || (hist.metric_name || hist.metric).toLowerCase().includes("cost") || (hist.metric_name || hist.metric).toLowerCase() === "aov" || (hist.metric_name || hist.metric).toLowerCase() === "cac" ? "(₹)"
+                                      : ""
+                                    }`}
+                                  position="insideBottom"
+                                  offset={-5}
+                                  fontSize={10}
+                                />
+                              </XAxis>
+                              <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false}>
+                                <Label value="Frequency" angle={-90} position="insideLeft" fontSize={10} offset={10} />
+                              </YAxis>
                               <Tooltip
                                 contentStyle={{
                                   backgroundColor: "hsl(var(--card))",
@@ -567,7 +597,7 @@ export default function MarketingDashboard() {
         initialSelectedMetrics={selectedMetricIds}
         availableMetrics={(dashboardData?.metrics || []).length > 0
           ? dashboardData.metrics.map((m: any) => {
-            const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm"];
+            const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "aoe", "cac", "aov"];
             const formattedName = shortMetrics.includes(m.metric_name.toLowerCase())
               ? m.metric_name.toUpperCase()
               : m.metric_name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");

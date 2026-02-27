@@ -82,7 +82,7 @@ export function GenerateReportModal({
   const [generatedBlob, setGeneratedBlob] = useState<Blob | null>(null);
   const [reportData, setReportData] = useState<ReportContent | null>(null);
   const [showViewer, setShowViewer] = useState(false);
-  const [reportFormat, setReportFormat] = useState<'pdf' | 'docx'>('docx');
+  const [reportFormat, setReportFormat] = useState<'pdf' | 'docx' | 'xl'>('xl');
 
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [selectedCampaignKeys, setSelectedCampaignKeys] = useState<string[]>([]);
@@ -161,9 +161,85 @@ export function GenerateReportModal({
     }
   };
 
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0
+    }).format(val);
+  };
+
+  const formatCsvValue = (val: any) => {
+    if (val === null || val === undefined) return '""';
+    const str = String(val).replace(/"/g, '""').replace(/\n/g, ' ');
+    return `"${str}"`;
+  };
+
   const handleDownload = () => {
     if (generatedBlob) {
-      const ext = reportFormat === 'pdf' ? 'docx' : 'docx'; // always docx for now
+      if (reportFormat === 'xl') {
+        const summary = reportData.summaryMetrics ? [
+          [formatCsvValue("EXECUTIVE PERFORMANCE SUMMARY")],
+          ["Total Spend", "Total Leads", "Avg CAC"].map(formatCsvValue),
+          [
+            formatCurrency(reportData.summaryMetrics.total_spend || 0),
+            reportData.summaryMetrics.total_leads || 0,
+            formatCurrency(reportData.summaryMetrics.cac || 0)
+          ].map(formatCsvValue),
+          []
+        ] : [];
+
+        const graphDataRows: any[][] = [];
+        reportData.campaigns.forEach(c => {
+          if (c.graphs && c.graphs.length > 0) {
+            graphDataRows.push([]);
+            graphDataRows.push([formatCsvValue(`GRAPH DATA: ${c.campaign_name}`)]);
+            c.graphs.forEach(g => {
+              if (g.x && g.x.length > 0) {
+                graphDataRows.push([formatCsvValue(`${g.metric} (${g.type})`)]);
+                graphDataRows.push([formatCsvValue("Timeline"), ...g.x.map(formatCsvValue)]);
+                graphDataRows.push([formatCsvValue("Values"), ...g.y!.map(formatCsvValue)]);
+              }
+            });
+          }
+        });
+
+        const csvContent = reportData ? [
+          ...summary,
+          ["DETAILED CAMPAIGN PERFORMANCE"].map(formatCsvValue),
+          ["Campaign Name", "ID", "Platform", "Spend (₹)", "Leads", "CTR (%)", "CPC (₹)", "Conv. Rate (%)", "ROAS", "CAC (₹)", "CPM (₹)", "AOV (₹)", "Analysis"].map(formatCsvValue),
+          ...reportData.campaigns.map(c => [
+            c.campaign_name,
+            c.campaign_id,
+            c.source_type || 'N/A',
+            c.metrics.total_spend || 0,
+            c.metrics.total_leads || 0,
+            c.metrics.ctr || 0,
+            c.metrics.cpc || c.metrics.cost_per_click || 0,
+            c.metrics.conversion_rate || 0,
+            c.metrics.roas || 0,
+            c.metrics.cac || 0,
+            c.metrics.cpm || 0,
+            c.metrics.aov || 0,
+            c.analysis || ""
+          ].map(formatCsvValue)),
+          [],
+          [formatCsvValue("AGGREGATED AI ANALYSIS SUMMARY")],
+          [formatCsvValue(reportData.response || "")],
+          ...graphDataRows
+        ].map(row => row.join(",")).join("\n") : "";
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `${template?.name?.replace(/\s+/g, '_')}_${format(new Date(), 'yyyyMMdd')}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        return;
+      }
+      const ext = reportFormat === 'pdf' ? 'docx' : 'docx'; // default to docx
       const fileName = `${template?.name?.replace(/\s+/g, '_')}_${format(new Date(), 'yyyyMMdd')}.${ext}`;
       downloadDocument(generatedBlob, fileName);
     }
@@ -328,19 +404,21 @@ export function GenerateReportModal({
 
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Output Format</Label>
-                    <div className="flex gap-2">
-                      {(["docx", "pdf"] as const).map(f => (
+                    <div className="grid grid-cols-3 gap-2">
+                      {(["xl", "docx", "pdf"] as const).map(f => (
                         <button
                           key={f}
-                          onClick={() => setReportFormat(f === 'pdf' ? 'pdf' : 'docx')}
+                          type="button"
+                          onClick={() => setReportFormat(f)}
                           className={cn(
-                            "flex-1 h-9 rounded-lg border text-sm font-medium transition-all",
+                            "h-9 rounded-lg border text-[10px] font-black tracking-widest transition-all flex flex-col items-center justify-center leading-none",
                             reportFormat === f
-                              ? "border-primary bg-primary/10 text-primary"
+                              ? "border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm"
                               : "border-border bg-card hover:bg-accent text-foreground"
                           )}
                         >
-                          {f === 'docx' ? 'Word (.docx)' : 'PDF (coming soon)'}
+                          <span className="uppercase">{f === 'xl' ? 'Excel' : f === 'docx' ? 'Word' : 'PDF'}</span>
+                          {f === 'xl' && <span className="text-[8px] opacity-60 font-bold mt-0.5">(.CSV)</span>}
                         </button>
                       ))}
                     </div>
@@ -503,7 +581,7 @@ export function GenerateReportModal({
                     onClick={handleDownload}
                   >
                     <Download className="w-4 h-4" />
-                    Download Word (.docx)
+                    {reportFormat === 'xl' ? 'Download Excel (.csv)' : 'Download Word (.docx)'}
                   </Button>
 
                   <div className="p-4 rounded-xl border bg-muted/30 border-dashed space-y-3">

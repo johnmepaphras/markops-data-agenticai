@@ -43,11 +43,11 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   "Markops AI": Sparkles,
 };
 
-const workspaces = [
-  { id: "1", name: "TechCorp Inc.", role: "Admin" },
-  { id: "2", name: "Agency Client A", role: "Editor" },
-  { id: "3", name: "Agency Client B", role: "Viewer" },
-];
+// const workspaces = [
+//   { id: "1", name: "TechCorp Inc.", role: "Admin" },
+//   { id: "2", name: "Agency Client A", role: "Editor" },
+//   { id: "3", name: "Agency Client B", role: "Viewer" },
+// ];
 
 interface AppSidebarProps {
   collapsed: boolean;
@@ -222,7 +222,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
         })}
 
         {/* Workspace Selector */}
-        {!collapsed && (
+        {/* {!collapsed && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -254,7 +254,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+        )} */}
 
         {/* User Profile */}
         <div

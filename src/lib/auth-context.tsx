@@ -41,19 +41,20 @@ export const getNavigationForRole = (role: UserRole) => {
 
   const adminRoutes = [
     { name: "Campaigns", href: "/campaigns" },
-    { name: "Budget Tracker", href: "/budget" },
-    { name: "Leads", href: "/leads" },
-    { name: "Social Calendar", href: "/social-calendar" },
     { name: "Reports", href: "/reports" },
     { name: "Alerts", href: "/alerts" },
-    { name: "Connectors", href: "/connectors" },
+    { name: "Budget Tracker", href: "/budget" },
+    // { name: "Leads", href: "/leads" },
+    // { name: "Social Calendar", href: "/social-calendar" },
+
+    // { name: "Connectors", href: "/connectors" },
     { name: "Markops AI", href: "/ai-assistant", highlight: true },
   ];
 
   const managerRoutes = [
     { name: "Campaigns", href: "/campaigns" },
-    { name: "Budget Tracker", href: "/budget" },
     { name: "Reports", href: "/reports" },
+    // { name: "Budget Tracker", href: "/budget" },
   ];
 
   const clientRoutes = [{ name: "Reports", href: "/reports" }];
