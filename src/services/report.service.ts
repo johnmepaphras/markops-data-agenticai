@@ -292,4 +292,18 @@ export class ReportService {
             }
         };
     }
+
+    static async getReports(): Promise<any[]> {
+        const res = await api.get("/ai/reports");
+        return res.data;
+    }
+
+    static async getReportById(id: string): Promise<ReportContent> {
+        const res = await api.get(`/ai/reports/${id}`);
+        return res.data;
+    }
+
+    static async deleteReport(id: string): Promise<void> {
+        await api.delete(`/ai/reports/${id}`);
+    }
 }

@@ -32,6 +32,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DateRangePicker, DateRangeValue } from "@/components/ui/date-range-picker";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -89,7 +90,7 @@ export function GenerateReportModal({
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoadingCampaigns, setIsLoadingCampaigns] = useState(false);
 
-  const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>({
+  const [dateRange, setDateRange] = useState<DateRangeValue>({
     from: subDays(new Date(), 30),
     to: new Date(),
   });
@@ -371,35 +372,10 @@ export function GenerateReportModal({
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label className="text-sm font-medium">Date Range</Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className="w-full justify-start text-left font-normal text-sm h-9"
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />
-                          {dateRange.from && dateRange.to ? (
-                            `${format(dateRange.from, "MMM d")} – ${format(dateRange.to, "MMM d, yyyy")}`
-                          ) : (
-                            <span className="text-muted-foreground">Pick a date range</span>
-                          )}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          initialFocus
-                          mode="range"
-                          defaultMonth={dateRange?.from}
-                          selected={dateRange}
-                          onSelect={(range) => {
-                            if (range?.from && range?.to) {
-                              setDateRange({ from: range.from, to: range.to });
-                            }
-                          }}
-                          numberOfMonths={2}
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <DateRangePicker
+                      value={dateRange}
+                      onChange={(range) => setDateRange(range)}
+                    />
                   </div>
 
                   <div className="space-y-2">

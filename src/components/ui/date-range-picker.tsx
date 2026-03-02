@@ -88,8 +88,6 @@ export function DateRangePicker({ value, onChange, className, align = "left" }: 
         } else if (preset.getRange) {
             const r = preset.getRange();
             setTempRange({ from: r.from, to: r.to });
-            // Auto-apply for non-custom presets
-            handleApply({ from: r.from, to: r.to }, preset.id);
         }
     };
 
@@ -114,7 +112,7 @@ export function DateRangePicker({ value, onChange, className, align = "left" }: 
                 )}>
                     <div className="flex flex-col sm:flex-row overflow-hidden">
                         {/* Left: Presets list */}
-                        <div className="w-52 border-r flex flex-col bg-muted/5 sm:max-h-[600px] overflow-hidden">
+                        <div className="w-40 border-r flex flex-col bg-muted/5 sm:max-h-[500px] overflow-hidden">
                             <div className="px-4 pt-3 pb-2 border-b">
                                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Date range presets</span>
                             </div>
@@ -137,13 +135,13 @@ export function DateRangePicker({ value, onChange, className, align = "left" }: 
                             </div>
 
                             {/* N days up to today */}
-                            <div className="mt-auto border-t px-4 py-3 flex items-center gap-2 bg-muted/20">
+                            <div className="mt-auto border-t px-3 py-2 flex items-center gap-2 bg-muted/20">
                                 <Input
                                     value={nDays}
                                     onChange={e => setNDays(e.target.value)}
-                                    className="h-7 w-16 text-xs text-center bg-background"
+                                    className="h-6 w-12 text-[10px] text-center bg-background p-0"
                                 />
-                                <span className="text-xs text-muted-foreground leading-tight">days up to today</span>
+                                <span className="text-[10px] text-muted-foreground leading-tight">days up to today</span>
                             </div>
                         </div>
 
@@ -151,21 +149,21 @@ export function DateRangePicker({ value, onChange, className, align = "left" }: 
                         <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
                             <div className="flex flex-col max-h-full overflow-hidden">
                                 {/* Date input row */}
-                                <div className="flex items-center gap-2 px-6 py-4 border-b bg-muted/5">
+                                <div className="flex items-center gap-2 px-4 py-2 border-b bg-muted/5">
                                     <div className="space-y-1">
-                                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                                        <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">
                                             Start date*
                                         </label>
-                                        <div className="border rounded-md px-3 py-1.5 text-sm font-semibold bg-background min-w-[110px] shadow-sm">
+                                        <div className="border rounded-md px-2 py-1 text-xs font-semibold bg-background min-w-[90px] shadow-sm">
                                             {tempRange.from ? format(tempRange.from, "M/d/yyyy") : "—"}
                                         </div>
                                     </div>
                                     <span className="text-muted-foreground mt-5">—</span>
                                     <div className="space-y-1">
-                                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                                        <label className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">
                                             End date*
                                         </label>
-                                        <div className="border rounded-md px-3 py-1.5 text-sm font-semibold bg-background min-w-[110px] shadow-sm">
+                                        <div className="border rounded-md px-2 py-1 text-xs font-semibold bg-background min-w-[90px] shadow-sm">
                                             {tempRange.to ? format(tempRange.to, "M/d/yyyy") : "—"}
                                         </div>
                                     </div>
@@ -180,13 +178,13 @@ export function DateRangePicker({ value, onChange, className, align = "left" }: 
                                             setTempRange({ from: range?.from, to: range?.to });
                                             setActivePreset("custom");
                                         }}
-                                        numberOfMonths={isMobile ? 1 : 2}
-                                        className="text-sm scale-110 sm:scale-100 origin-top"
+                                        numberOfMonths={1}
+                                        className="text-sm scale-90 origin-top"
                                     />
                                 </div>
 
                                 {/* Actions - Floating/Sticky at bottom of the panel */}
-                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 px-4 sm:px-6 py-4 border-t bg-card/95 backdrop-blur-sm shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 px-4 py-3 border-t bg-card/95 backdrop-blur-sm shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
                                     <Button
                                         size="sm"
                                         onClick={() => handleApply()}

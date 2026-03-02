@@ -8,7 +8,8 @@ import {
     ChevronDown, Search, ArrowUpRight, ArrowDownRight, MoreHorizontal,
     LayoutGrid, BarChart3, PieChart as PieIcon, Activity, Target, TrendingUp,
     MousePointer2, UserPlus, Eye, Users, RefreshCcw, Download, Share2, Filter,
-    Lightbulb, CheckCircle2, AlertTriangle, ShieldCheck, Zap
+    Lightbulb, CheckCircle2, AlertTriangle, ShieldCheck, Zap,
+    ArrowLeft, FileSpreadsheet, FileText
 } from "lucide-react";
 import { PremiumReportData, ReportContent, ReportService } from "../../services/report.service";
 import { Button } from "../ui/button";
@@ -35,6 +36,10 @@ const fmtPercent = (val: number) => `${val.toFixed(2)}% `;
 
 interface PremiumReportProps {
     report: ReportContent;
+    onBack?: () => void;
+    onDownloadExcel?: () => void;
+    onDownloadWord?: () => void;
+    isModal?: boolean;
 }
 
 const FormattedText: React.FC<{ text: string; className?: string }> = ({ text, className }) => {
@@ -179,10 +184,12 @@ const GraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }
     if (graph.graph_type === "line" || graph.type === "line") {
         const xArr = graph.x || gData.x || [];
         const yArr = graph.y || gData.y || [];
-        const chartData = xArr.map((xVal: string, i: number) => ({
+        const chartData = Array.isArray(xArr) ? xArr.map((xVal: string, i: number) => ({
             name: xVal?.split(" ")[0] || `P${i}`,
-            value: yArr[i],
-        }));
+            value: Array.isArray(yArr) ? yArr[i] : 0,
+        })) : [];
+
+        if (chartData.length === 0) return null;
         return (
             <div className="bg-white border border-[#E2E8F0] p-6 rounded-[32px] shadow-sm">
                 <h3 className="text-sm font-black text-[#1E293B] mb-4 flex items-center gap-2 uppercase tracking-tight">
@@ -217,12 +224,16 @@ const GraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }
     }
 
     if (graph.graph_type === "histogram" || graph.type === "histogram") {
-        const binsArr = graph.bins || gData.bins || [];
-        const countsArr = graph.counts || gData.counts || [];
-        const chartData = binsArr.map((bin: number, i: number) => ({
-            bin: typeof bin === "number" ? bin.toFixed(2) : bin,
-            count: countsArr[i],
-        }));
+        const hRes = graph.graph_data || graph;
+        const binsArr = hRes.bins || [];
+        const countsArr = hRes.counts || [];
+
+        const chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
+            bin: typeof bin === "number" ? bin.toFixed(2) : String(bin || i),
+            count: Array.isArray(countsArr) ? countsArr[i] : 0,
+        })) : [];
+
+        if (chartData.length === 0) return null;
         return (
             <div className="bg-white border border-[#E2E8F0] p-6 rounded-[32px] shadow-sm">
                 <h3 className="text-sm font-black text-[#1E293B] mb-4 flex items-center gap-2 uppercase tracking-tight">
@@ -253,7 +264,13 @@ const GraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }
     return null;
 };
 
-export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
+export const PremiumReport: React.FC<PremiumReportProps> = ({
+    report,
+    onBack,
+    onDownloadExcel,
+    onDownloadWord,
+    isModal = false
+}) => {
     // Generate the premium data from the standard report content
     const transformReportToPremiumData = (report: ReportContent): PremiumReportData => {
         const campaigns = report.campaigns || [];
@@ -407,75 +424,97 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
     return (
         <div className="bg-[#F0F2F9] p-4 lg:p-10 space-y-10 font-sans text-[#1A202C] w-full max-w-full overflow-x-hidden min-h-screen">
             {/* --- TOP BRANDED BAR --- */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 pb-4">
-                <div className="flex flex-col gap-6">
-                    <div className="flex items-center gap-4">
-                        <div className="bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] px-8 h-14 rounded-2xl flex items-center justify-center text-white font-black text-xl shadow-[0_10px_20px_-5px_rgba(99,102,241,0.4)] tracking-tight">
-                            MarkOps AI
-                        </div>
-                        <div className="h-10 w-[1px] bg-black/10 hidden sm:block" />
-                        <div className="hidden sm:flex flex-col">
-                            <span className="text-xs font-bold text-[#64748B] uppercase tracking-widest leading-none mb-1">Intelligence Report</span>
-                            <span className="text-lg font-bold text-[#1E293B]">Campaign Performance</span>
+            <div className="flex flex-col gap-6 pb-6 w-full">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-[#E2E8F0] pb-8">
+                    <div className="flex items-center gap-6">
+                        {onBack && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={onBack}
+                                className="text-[#64748B] hover:text-[#4F46E5] hover:bg-white font-black h-12 px-3 rounded-xl transition-all flex items-center gap-2"
+                            >
+                                <ArrowLeft className="w-5 h-5" />
+                                <span className="text-sm font-bold">Back</span>
+                            </Button>
+                        )}
+
+                        <div className="flex items-center gap-4">
+                            <div className="bg-gradient-to-br from-[#6366F1] to-[#8B5CF6] px-6 h-14 rounded-2xl flex items-center justify-center text-white font-black text-xl shadow-lg tracking-tight shrink-0">
+                                MarkOps AI
+                            </div>
+                            <div className="h-10 w-[1px] bg-[#E2E8F0] hidden sm:block" />
+                            <div className="flex flex-col justify-center">
+                                <span className="text-[10px] font-black text-[#94A3B8] uppercase tracking-[0.2em] leading-none mb-1.5">Intelligence Report</span>
+                                <h1 className="text-xl font-black text-[#1E293B] leading-none tracking-tight">Campaign Performance</h1>
+                            </div>
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
-                        {/* <Badge variant="secondary" className="bg-white/80 backdrop-blur-md border-[#E2E8F0] text-[#475569] px-5 py-2 rounded-xl hover:bg-white cursor-pointer shadow-sm transition-all active:scale-95 select-none font-semibold flex items-center" onClick={() => setSourceFilter(sourceFilter === "All Sources" ? "Meta Ads" : "All Sources")}>
-                            <Filter className="w-3.5 h-3.5 mr-2 opacity-60" />
-                            {sourceFilter} <ChevronDown className="w-4 h-4 ml-1.5 opacity-40" />
-                        </Badge> */}
-                        {/* <Badge variant="secondary" className="bg-white/80 backdrop-blur-md border-[#E2E8F0] text-[#475569] px-5 py-2 rounded-xl hover:bg-white cursor-pointer shadow-sm transition-all active:scale-95 select-none font-semibold flex items-center" onClick={() => setAccountFilter(accountFilter === "All Accounts" ? "Premium Account" : "All Accounts")}>
-                            <Target className="w-3.5 h-3.5 mr-2 opacity-60" />
-                            {accountFilter} <ChevronDown className="w-4 h-4 ml-1.5 opacity-40" />
-                        </Badge> */}
-                        <Badge variant="secondary" className="bg-[#EEF2FF] border-transparent text-[#4F46E5] px-5 py-2 rounded-xl shadow-sm font-bold flex items-center">
-                            <Activity className="w-3.5 h-3.5 mr-2" />
-                            {data.filters.dateRange} <ChevronDown className="w-4 h-4 ml-1.5 opacity-40" />
+                    <div className="flex items-center gap-4">
+                        <Badge variant="secondary" className="bg-white border-[#E2E8F0] text-[#4F46E5] h-11 px-5 rounded-xl shadow-sm font-black text-xs flex items-center gap-2">
+                            <Activity className="w-4 h-4" />
+                            {data.filters.dateRange}
                         </Badge>
+
+                        {(onDownloadExcel || onDownloadWord) && (
+                            <div className="flex items-center gap-2 bg-[#F8FAFC] p-1 rounded-2xl border border-[#E2E8F0]">
+                                {onDownloadExcel && (
+                                    <Button
+                                        size="sm"
+                                        onClick={onDownloadExcel}
+                                        className="bg-[#10B981] hover:bg-[#059669] text-white font-black px-6 h-10 rounded-xl shadow-sm border-0 transition-all active:scale-95 flex items-center gap-2"
+                                    >
+                                        <FileSpreadsheet className="w-4 h-4" />
+                                        Excel
+                                    </Button>
+                                )}
+                                {onDownloadWord && (
+                                    <Button
+                                        size="sm"
+                                        onClick={onDownloadWord}
+                                        className="bg-white text-[#4F46E5] hover:bg-[#F8FAFC] font-black px-6 h-10 rounded-xl shadow-sm border border-[#E2E8F0] transition-all active:scale-95 flex items-center gap-2"
+                                    >
+                                        <FileText className="w-4 h-4" />
+                                        <span>Word</span>
+                                    </Button>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
-
-                {/* <div className="flex flex-col lg:items-end gap-2">
-                    <div className="flex items-center gap-3">
-                        <div className="flex flex-col text-right">
-                            <span className="text-sm font-extrabold text-[#4F46E5]">Blended Campaign</span>
-                            <span className="text-[10px] text-[#94A3B8] font-bold uppercase tracking-wider">AI Aggregated Analytics</span>
-                        </div>
-                        <div className="w-12 h-12 rounded-2xl bg-[#4F46E5]/10 flex items-center justify-center">
-                            <LayoutGrid className="w-6 h-6 text-[#4F46E5]" />
-                        </div>
-                    </div>
-                </div> */}
             </div>
+
+
+
 
             {/* --- KEY PERFORMANCE INDICATORS --- */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
                 {/* Main Card: Ad Spend */}
-                <div className="bg-[#1E1B4B] rounded-[40px] p-10 text-white shadow-[0_25px_50px_-12px_rgba(30,27,75,0.5)] relative overflow-hidden group border border-white/5">
+                <div className="bg-[#1E1B4B] rounded-[32px] p-6 text-white shadow-xl relative overflow-hidden group border border-white/5">
                     <div className="relative z-10">
-                        <div className="flex items-center justify-between mb-8">
-                            <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center backdrop-blur-sm">
-                                <TrendingUp className="w-6 h-6 text-[#818CF8]" />
+                        <div className="flex items-center justify-between mb-4">
+                            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center backdrop-blur-sm">
+                                <TrendingUp className="w-5 h-5 text-[#818CF8]" />
                             </div>
                             <span className="text-[10px] font-black tracking-[0.2em] text-[#818CF8] bg-[#818CF8]/10 px-3 py-1 rounded-full uppercase">Capital</span>
                         </div>
 
-                        <h3 className="text-[#94A3B8] text-sm font-bold tracking-widest uppercase mb-1">Total Spend</h3>
+                        <h3 className="text-[#94A3B8] text-xs font-bold tracking-widest uppercase mb-1">Total Spend</h3>
                         <div className="flex items-baseline gap-3">
-                            <span className="text-5xl font-black tracking-tighter tabular-nums">{fmtCurrency(data.blendedMetrics.adSpend.value)}</span>
+                            <span className="text-4xl font-black tracking-tighter tabular-nums">{fmtCurrency(data.blendedMetrics.adSpend.value)}</span>
                         </div>
 
-                        <div className="flex items-center gap-2 mt-4">
-                            <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#10B981]/20 text-[#10B981] text-xs font-black">
-                                <ArrowUpRight className="w-3.5 h-3.5" />
+                        {/* <div className="flex items-center gap-2 mt-4">
+                            <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#10B981]/20 text-[#10B981] text-[10px] font-black">
+                                <ArrowUpRight className="w-3 h-3" />
                                 <span>{data.blendedMetrics.adSpend.change}%</span>
                             </div>
-                            <span className="text-xs font-bold text-[#64748B]">vs previous period</span>
-                        </div>
+                            <span className="text-[10px] font-bold text-[#64748B]">vs previous period</span>
+                        </div> */}
 
-                        <div className="mt-10 h-28 w-full">
+                        <div className="mt-6 h-20 w-full">
                             <ResponsiveContainer width="100%" height="100%">
                                 <AreaChart data={data.blendedMetrics.adSpend.history.map((y, x) => ({ x, y }))}>
                                     <defs>
@@ -484,7 +523,7 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
                                             <stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
                                         </linearGradient>
                                     </defs>
-                                    <Area type="monotone" dataKey="y" stroke="#818CF8" strokeWidth={4} fillOpacity={1} fill="url(#colorSpend)" />
+                                    <Area type="monotone" dataKey="y" stroke="#818CF8" strokeWidth={3} fillOpacity={1} fill="url(#colorSpend)" />
                                 </AreaChart>
                             </ResponsiveContainer>
                         </div>
@@ -495,43 +534,25 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
                 </div>
 
                 {/* Middle Card: CTR & Performance */}
-                <div className="bg-white rounded-[40px] p-10 border border-[#E2E8F0] shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] flex flex-col items-center group relative overflow-hidden">
-                    <div className="w-full flex justify-between mb-6">
-                        <div className="w-12 h-12 rounded-2xl bg-[#F0F2F9] flex items-center justify-center transition-colors group-hover:bg-[#EEF2FF]">
-                            <MousePointer2 className="w-6 h-6 text-[#4F46E5]" />
+                <div className="bg-white rounded-[32px] p-6 border border-[#E2E8F0] shadow-sm flex flex-col items-center group relative overflow-hidden">
+                    <div className="w-full flex justify-between mb-2">
+                        <div className="w-10 h-10 rounded-xl bg-[#F0F2F9] flex items-center justify-center transition-colors group-hover:bg-[#EEF2FF]">
+                            <MousePointer2 className="w-5 h-5 text-[#4F46E5]" />
                         </div>
                     </div>
 
-                    <h3 className="text-[#64748B] text-sm font-bold tracking-widest uppercase mb-2">CTR</h3>
+                    <h3 className="text-[#64748B] text-xs font-bold tracking-widest uppercase mb-1">CTR</h3>
 
-                    <div className="relative flex items-center justify-center my-8">
-                        {/* Interactive Progress Ring */}
-                        <div className="w-48 h-48 relative">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={[
-                                            { value: data.blendedMetrics.ctr.value },
-                                            { value: Math.max(0.1, data.blendedMetrics.ctr.goal * 2 - data.blendedMetrics.ctr.value) }
-                                        ]}
-                                        cx="50%" cy="50%" innerRadius={70} outerRadius={85} startAngle={225} endAngle={-45} paddingAngle={0} dataKey="value"
-                                        cornerRadius={12} stroke="none"
-                                    >
-                                        <Cell fill="#4F46E5" />
-                                        <Cell fill="#EEF2FF" />
-                                    </Pie>
-                                </PieChart>
-                            </ResponsiveContainer>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-4xl font-black text-[#1E293B] tabular-nums">{fmtPercent(data.blendedMetrics.ctr.value)}</span>
-                                <div className="flex items-center gap-1 mt-1 font-black text-[10px] text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded-md">
-                                    <span>+{data.blendedMetrics.ctr.change}%</span>
-                                </div>
-                            </div>
-                        </div>
+                    <div className="relative flex flex-col items-center justify-center my-8 text-center">
+                        <span className="text-5xl font-black text-[#1E293B] tabular-nums tracking-tighter">{fmtPercent(data.blendedMetrics.ctr.value)}</span>
+                        {/* <div className="flex items-center gap-1.5 mt-4 font-black text-sm text-[#10B981] bg-[#10B981]/10 px-3 py-1 rounded-full border border-[#10B981]/20">
+                            <TrendingUp className="w-3.5 h-3.5" />
+                            <span>+{data.blendedMetrics.ctr.change}%</span>
+                        </div> */}
+                        {/* <p className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-[0.2em] mt-3">High Performance</p> */}
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs w-full mt-auto pt-4 border-t border-dashed border-[#E2E8F0]">
+                    <div className="flex items-center gap-3 text-xs w-full mt-auto pt-2 border-t border-dashed border-[#E2E8F0]">
                         <div className="flex-1 flex flex-col">
                         </div>
                     </div>
@@ -580,8 +601,8 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
                             <TrendingUp className="w-4 h-4 text-[#8B5CF6]" />
                             <span className="text-[11px] font-bold italic">Top 5% for category benchmark</span>
                         </div>
-                    </div>
-                </div> */}
+                </div> 
+            */}
             </div>
 
             {/* --- SPEND OVER TIME CHART --- */}
@@ -625,62 +646,29 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
                 </div>
             </div>
 
-            {/* --- FUNNEL & CHANNEL SECTION --- */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* --- FUNNEL METRICS SECTION --- */}
+            <div className="bg-white rounded-[40px] p-8 lg:p-12 border border-[#EDF2F7] shadow-xl relative overflow-hidden">
+                <div className="flex items-center justify-between mb-8">
+                    <h3 className="text-xl font-black text-[#1E293B]">Metrics</h3>
+                </div>
 
-                {/* Funnel Layout */}
-                <div className="lg:col-span-12 bg-white rounded-[40px] p-8 lg:p-12 border border-[#EDF2F7] shadow-xl relative overflow-hidden">
-                    <div className="flex items-center justify-between mb-12">
-                        <h3 className="text-xl font-black text-[#1E293B]">Metrics Details</h3>
-                    </div>
-
-                    <div className="flex flex-col xl:flex-row items-center gap-12">
-                        {/* Funnel Cards */}
-                        <div className="flex-1 space-y-4 w-full min-w-0">
-                            {[data.funnel.visibility, data.funnel.engagement, data.funnel.conversion].map((stage, idx) => (
-                                <div key={stage.name} className={cn(
-                                    "flex flex-col rounded-3xl border border-[#EDF2F7] p-5 shadow-sm hover:shadow-md transition-shadow",
-                                    idx === 0 ? "bg-[#F0FFF4] border-[#C6F6D5]" : idx === 1 ? "bg-[#FFFAF0] border-[#FEEBC8]" : "bg-[#FFF5F7] border-[#FED7E7]"
-                                )}>
-                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 w-full">
-                                        {stage.subMetrics.map((m, midx) => (
-                                            <div key={m.label} className={cn(
-                                                "space-y-0.5 min-w-0",
-                                                midx === 0 ? "" : "sm:border-l border-black/5 sm:pl-4"
-                                            )}>
-                                                <p className="text-[#718096] text-[10px] font-bold uppercase tracking-tighter truncate">{m.label.replace('Blended ', '')}</p>
-                                                <p className="text-xl font-bold text-[#2D3748] truncate">{m.value}</p>
-                                            </div>
-                                        ))}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {[data.funnel.visibility, data.funnel.engagement, data.funnel.conversion].map((stage, idx) => (
+                        <div key={stage.name} className={cn(
+                            "flex flex-col rounded-3xl border border-[#EDF2F7] p-6 shadow-sm hover:shadow-md transition-all",
+                            idx === 0 ? "bg-[#F0FFF4]/50 border-[#C6F6D5]/50" : idx === 1 ? "bg-[#FFFAF0]/50 border-[#FEEBC8]/50" : "bg-[#FFF5F7]/50 border-[#FED7E7]/50"
+                        )}>
+                            <h4 className="text-[10px] font-black uppercase tracking-widest text-[#718096] mb-4">{stage.name}</h4>
+                            <div className="space-y-4">
+                                {stage.subMetrics.map((m, midx) => (
+                                    <div key={m.label} className="flex justify-between items-center">
+                                        <p className="text-[#718096] text-[10px] font-bold uppercase tracking-tight truncate pr-4">{m.label.replace('Blended ', '')}</p>
+                                        <p className="text-lg font-black text-[#2D3748] whitespace-nowrap">{m.value}</p>
                                     </div>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Funnel Visual */}
-                        <div className="relative w-full xl:w-[400px] h-[450px] flex items-center justify-center">
-                            <div className="relative z-10 space-y-2 flex flex-col items-center">
-                                <div
-                                    className="w-80 h-32 bg-[#E6FFFA] flex items-center justify-center font-bold text-2xl text-[#285E61] shadow-lg border-2 border-[#B2F5EA]"
-                                    style={{ clipPath: "polygon(0 0, 100% 0, 85% 100%, 15% 100%)" }}
-                                >
-                                    VISIBILITY
-                                </div>
-                                <div
-                                    className="w-72 h-32 bg-[#FEF3C7] flex items-center justify-center font-bold text-2xl text-[#92400E] shadow-lg border-2 border-[#FDE68A]"
-                                    style={{ clipPath: "polygon(0 0, 100% 0, 85% 100%, 15% 100%)" }}
-                                >
-                                    ENGAGEMENT
-                                </div>
-                                <div
-                                    className="w-64 h-32 bg-[#FCE7F3] flex items-center justify-center font-bold text-2xl text-[#9D174D] shadow-lg border-2 border-[#FBCFE8]"
-                                    style={{ clipPath: "polygon(0 0, 100% 0, 85% 100%, 15% 100%)" }}
-                                >
-                                    CONVERSION
-                                </div>
+                                ))}
                             </div>
                         </div>
-                    </div>
+                    ))}
                 </div>
             </div>
 
@@ -739,7 +727,7 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
                 </div>
 
                 {/* Efficiency vs Scale Chart */}
-                <div className="xl:col-span-8 bg-white rounded-[40px] p-10 border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col">
+                <div className="xl:col-span-12 bg-white rounded-[40px] p-10 border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
                         <div>
                             <h3 className="text-xl font-black text-[#1E293B]">Efficiency vs Scale</h3>
@@ -781,44 +769,6 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
                     </div>
                 </div>
 
-                {/* Market Share Donut */}
-                <div className="xl:col-span-4 bg-[#1E1B4B] rounded-[40px] p-10 text-white shadow-2xl relative overflow-hidden flex flex-col">
-                    <div className="relative z-10 flex-1 flex flex-col">
-                        <div className="mb-8">
-                            <h3 className="text-xl font-extrabold tracking-tight">Market Share</h3>
-                            <p className="text-[#818CF8] font-bold text-[10px] uppercase tracking-widest mt-1">Portfolio Allocation</p>
-                        </div>
-
-                        <div className="h-[280px] w-full relative">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={data.charts.distribution}
-                                        cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={8} dataKey="value" stroke="none" cornerRadius={12}
-                                    >
-                                        {data.charts.distribution.map((entry, index) => (
-                                            <Cell key={`cell - ${index} `} fill={entry.color} />
-                                        ))}
-                                    </Pie>
-                                    <Tooltip contentStyle={{ borderRadius: '16px', border: 'none', color: '#1E1B4B' }} />
-                                </PieChart>
-                            </ResponsiveContainer>
-                            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                <span className="text-3xl font-black">{data.charts.distribution.length}</span>
-                                <span className="text-[10px] font-bold text-[#818CF8] uppercase tracking-widest leading-none">Campaigns</span>
-                            </div>
-                        </div>
-
-                        <div className="mt-8 grid grid-cols-2 gap-4">
-                            {data.charts.distribution.map((item, idx) => (
-                                <div key={idx} className="flex items-center gap-2">
-                                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                                    <span className="text-[10px] font-bold truncate opacity-80">{item.name}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
             </div>
 
             {/* --- EXECUTIVE SUMMARY --- */}
@@ -861,38 +811,40 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
             </div>
 
             {/* --- DETAILED GRAPHS SECTION --- */}
-            {report.campaigns.some(c => c.graphs && c.graphs.length > 0) && (
-                <div className="space-y-10">
-                    <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 rounded-2xl bg-[#F0FDF4] flex items-center justify-center">
-                            <BarChart3 className="w-8 h-8 text-[#10B981]" />
-                        </div>
-                        <div>
-                            <h2 className="text-3xl font-black text-[#1E293B] tracking-tight">Detailed Campaign Insights</h2>
-                            <p className="text-[#94A3B8] font-bold text-sm uppercase tracking-widest mt-1">Multi-Dimensional Data Visualizations</p>
-                        </div>
-                    </div>
-
-                    <div className="space-y-12">
-                        {report.campaigns.filter(c => c.graphs && c.graphs.length > 0).map((campaign, cidx) => (
-                            <div key={cidx} className="space-y-6">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-[#E2E8F0]" />
-                                    <Badge className="bg-[#1E293B] text-white px-4 py-1.5 rounded-full font-black text-xs uppercase tracking-widest">
-                                        {campaign.campaign_name}
-                                    </Badge>
-                                    <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-[#E2E8F0]" />
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {campaign.graphs?.map((graph, gidx) => (
-                                        <GraphRenderer key={`${cidx}-${gidx}`} graph={graph} index={gidx} />
-                                    ))}
-                                </div>
+            {
+                report.campaigns.some(c => c.graphs && c.graphs.length > 0) && (
+                    <div className="space-y-10">
+                        <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 rounded-2xl bg-[#F0FDF4] flex items-center justify-center">
+                                <BarChart3 className="w-8 h-8 text-[#10B981]" />
                             </div>
-                        ))}
+                            <div>
+                                <h2 className="text-3xl font-black text-[#1E293B] tracking-tight">Detailed Campaign Insights</h2>
+                                <p className="text-[#94A3B8] font-bold text-sm uppercase tracking-widest mt-1">Multi-Dimensional Data Visualizations</p>
+                            </div>
+                        </div>
+
+                        <div className="space-y-12">
+                            {report.campaigns.filter(c => c.graphs && c.graphs.length > 0).map((campaign, cidx) => (
+                                <div key={cidx} className="space-y-6">
+                                    <div className="flex items-center gap-3">
+                                        <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-[#E2E8F0]" />
+                                        <Badge className="bg-[#1E293B] text-white px-4 py-1.5 rounded-full font-black text-xs uppercase tracking-widest">
+                                            {campaign.campaign_name}
+                                        </Badge>
+                                        <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-[#E2E8F0]" />
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {campaign.graphs?.map((graph, gidx) => (
+                                            <GraphRenderer key={`${cidx}-${gidx}`} graph={graph} index={gidx} />
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     </div>
-                </div>
-            )}
+                )
+            }
 
             {/* --- FOOTER --- */}
             <div className="flex flex-col sm:flex-row items-center justify-between pt-10 border-t border-[#E2E8F0]/60 gap-4">
@@ -905,7 +857,7 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({ report }) => {
                     <span className="text-[10px] font-black text-[#64748B] uppercase tracking-[0.2em]">Operational Status: Stable</span>
                 </div>
             </div>
-        </div>
+        </div >
     );
 };
 
