@@ -233,23 +233,25 @@ export default function MarketingDashboard() {
       setDashboardData(data);
 
       const lineGraph = data.graphs.find(
-        (g: any) => g.graph_type === "line"
+        (g: any) => (g.graph_type === "line" || g.type === "line")
       );
 
       if (lineGraph) {
-        const formatted = lineGraph.graph_data.x.map(
-          (date: string, i: number) => ({
-            name: date.split(" ")[0],
-            value: lineGraph.graph_data.y[i],
-          })
-        );
-
-        setChartData(formatted);
+        const gData = lineGraph.graph_data || lineGraph;
+        if (gData.x && gData.y) {
+          const formatted = gData.x.map(
+            (date: string, i: number) => ({
+              name: date.split(" ")[0],
+              value: gData.y[i],
+            })
+          );
+          setChartData(formatted);
+        }
       }
 
       // Extract histograms
       const histGraphs = data.graphs.filter(
-        (g: any) => g.graph_type === "histogram"
+        (g: any) => (g.graph_type === "histogram" || g.type === "histogram")
       );
       setHistograms(histGraphs);
     } catch (err) {
@@ -263,11 +265,21 @@ export default function MarketingDashboard() {
   const kpiCards = selectedMetricIds
     .filter(metricId => {
       if (!dashboardData?.metrics) return true;
-      return dashboardData.metrics.some((m: any) => m.metric_name === metricId);
+      // If it's an array (old format), use some
+      if (Array.isArray(dashboardData.metrics)) {
+        return dashboardData.metrics.some((m: any) => m.metric_name === metricId);
+      }
+      // If it's an object (new format), check if key exists
+      return dashboardData.metrics[metricId] !== undefined;
     })
     .map(metricId => {
-      const m = (dashboardData?.metrics || []).find((m: any) => m.metric_name === metricId);
-      const value = m?.metric_value ?? 0;
+      let value = 0;
+      if (Array.isArray(dashboardData?.metrics)) {
+        const m = dashboardData.metrics.find((m: any) => m.metric_name === metricId);
+        value = m?.metric_value ?? 0;
+      } else if (dashboardData?.metrics) {
+        value = (dashboardData.metrics as any)[metricId] ?? 0;
+      }
       const name = metricId;
 
       const title = formatMetricName(name);
@@ -533,10 +545,17 @@ export default function MarketingDashboard() {
                     : mName.toLowerCase().includes("spend") || mName.toLowerCase() === "cpc" || mName.toLowerCase() === "aoe" || mName.toLowerCase() === "cac" ? "(₹)"
                       : "(Count)";
 
-                  const chartData = hist.graph_data.bins.map((bin: number, i: number) => ({
-                    bin: typeof bin === "number" ? bin.toFixed(2) : bin,
-                    count: hist.graph_data.counts[i],
-                  }));
+                  const hData = hist.graph_data || hist;
+                  const binsArr = hData?.bins || [];
+                  const countsArr = hData?.counts || [];
+
+                  const chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
+                    bin: typeof bin === "number" ? bin.toFixed(2) : String(bin || i),
+                    count: Array.isArray(countsArr) ? countsArr[i] : 0,
+                  })) : [];
+
+                  if (chartData.length === 0) return null;
+
 
                   return (
                     <Card key={idx}>

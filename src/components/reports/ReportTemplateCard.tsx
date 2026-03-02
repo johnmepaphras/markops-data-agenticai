@@ -86,10 +86,7 @@ export function ReportTemplateCard({
         </div>
 
         <div className="flex items-center gap-2 mt-4 pt-4 border-t border-border">
-          <Button variant="ghost" size="sm" onClick={onPreview}>
-            <Eye className="w-4 h-4 mr-1" />
-            Preview
-          </Button>
+
           <Button variant="default" size="sm" onClick={onGenerate} className="flex-1">
             <Zap className="w-4 h-4 mr-1" />
             Generate Now

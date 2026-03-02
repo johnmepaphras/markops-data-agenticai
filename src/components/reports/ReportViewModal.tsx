@@ -56,7 +56,7 @@ interface ReportViewModalProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     report: ReportContent | null;
-    blob: Blob | null;
+    blob?: Blob | null;
     templateName?: string;
 }
 
@@ -400,6 +400,10 @@ function SummaryBar({ report }: { report: ReportContent }) {
 export function ReportViewModal({ open, onOpenChange, report, blob, templateName }: ReportViewModalProps) {
     const [viewMode, setViewMode] = useState<'standard' | 'premium'>('premium');
     if (!report) return null;
+    const safeGeneratedAt = report.generatedAt || (report as any).created_at || new Date().toISOString();
+
+    const safeReport = (report as any).report || report;
+    const safeContent = (report as any).content || report.response || "";
 
     const handleDownload = () => {
         if (blob) {
@@ -531,8 +535,8 @@ export function ReportViewModal({ open, onOpenChange, report, blob, templateName
                                 <h1 className="text-xl font-bold text-white leading-tight">{report.title}</h1>
                                 <p className="text-sm text-white/70">{report.subtitle}</p>
                                 <div className="flex flex-wrap gap-3 pt-1 text-[11px] text-white/60">
-                                    <span>📅 {report.dateRange}</span>
-                                    <span>🕐 {format(new Date(report.generatedAt), "MMM d, yyyy 'at' h:mm a")}</span>
+                                    <span>📅 {report.dateRange || "Period N/A"}</span>
+                                    <span>🕐 {format(new Date(safeGeneratedAt), "MMM d, yyyy 'at' h:mm a")}</span>
                                     <span>📊 {report.campaigns.length} campaign{report.campaigns.length !== 1 ? "s" : ""}</span>
                                 </div>
                             </div>

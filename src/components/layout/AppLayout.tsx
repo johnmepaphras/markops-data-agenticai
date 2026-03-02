@@ -12,8 +12,10 @@ export function AppLayout() {
   const { user, isAuthenticated, isLoading } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  // Hide sidebar on AI Assistant page for immersive experience
+  // Hide sidebar/header on immersive pages
   const isAIAssistantPage = location.pathname === "/ai-assistant";
+  const isReportDetailPage = location.pathname.startsWith("/reports/") && !location.pathname.endsWith("/reports");
+  const isImmersivePage = isAIAssistantPage || isReportDetailPage;
 
   // Check authentication
   useEffect(() => {
@@ -33,17 +35,17 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex h-screen w-full bg-background overflow-hidden">
+    <div className="flex h-screen w-full bg-background overflow-hidden font-sans">
       {!isAIAssistantPage && (
         <AppSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} />
       )}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {!isAIAssistantPage && <AppHeader />}
-        <main className={`flex-1 overflow-auto ${isAIAssistantPage ? '' : 'p-6 pb-24'}`}>
+        {!isImmersivePage && <AppHeader />}
+        <main className={`flex-1 overflow-auto ${isImmersivePage ? '' : 'p-6 pb-24'}`}>
           <Outlet />
         </main>
       </div>
-      {!isAIAssistantPage && <QuickActionsFAB />}
+      {!isImmersivePage && <QuickActionsFAB />}
     </div>
   );
 }

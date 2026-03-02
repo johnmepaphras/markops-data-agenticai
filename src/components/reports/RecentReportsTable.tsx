@@ -27,53 +27,62 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { GeneratedReport, getTemplateName, formatFileSize } from "@/lib/reports-data";
+import { GeneratedReport, getTemplateName } from "@/lib/reports-data";
 import { toast } from "@/hooks/use-toast";
 
 interface RecentReportsTableProps {
-  reports: GeneratedReport[];
+  reports: any[];
+  onDelete?: (id: string) => void;
+  onView?: (report: any) => void;
+  onDownloadWord?: (report: any) => void;
+  onDownloadExcel?: (report: any) => void;
 }
 
-export function RecentReportsTable({ reports }: RecentReportsTableProps) {
+export function RecentReportsTable({
+  reports,
+  onDelete,
+  onView,
+  onDownloadWord,
+  onDownloadExcel
+}: RecentReportsTableProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [formatFilter, setFormatFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
 
-  const filteredReports = reports.filter(report => {
-    const matchesSearch = report.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      report.generatedBy.toLowerCase().includes(searchQuery.toLowerCase());
+  const filteredReports = (reports || []).filter(report => {
+    const reportName = report?.name || report?.report?.title || "Untitled Report";
+    const generatedBy = report?.generatedBy || "AI Agent";
+
+    const matchesSearch = reportName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      generatedBy.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesFormat = formatFilter === "all" || report.format === formatFilter;
     const matchesType = typeFilter === "all" || report.templateId === typeFilter;
     return matchesSearch && matchesFormat && matchesType;
   });
 
-  const handleView = (report: GeneratedReport) => {
-    toast({
-      title: "Opening report",
-      description: `Viewing ${report.name}`,
-    });
+
+  const handleView = (report: any) => {
+    if (onView) {
+      onView(report);
+    } else {
+      toast({
+        title: "Opening report",
+        description: `Viewing ${report.name}`,
+      });
+    }
   };
 
-  const handleDownload = (report: GeneratedReport) => {
-    toast({
-      title: "Downloading",
-      description: `${report.name}.${report.format.toLowerCase()}`,
-    });
+  const handleDownloadWord = (report: any) => {
+    onDownloadWord?.(report);
   };
 
-  const handleShare = (report: GeneratedReport) => {
-    toast({
-      title: "Share report",
-      description: "Share dialog would open here",
-    });
+  const handleDownloadExcel = (report: any) => {
+    onDownloadExcel?.(report);
   };
 
-  const handleDelete = (report: GeneratedReport) => {
-    toast({
-      title: "Report deleted",
-      description: `${report.name} has been removed.`,
-      variant: "destructive",
-    });
+
+  const handleDelete = (report: any) => {
+    onDelete?.(report.id);
   };
 
   const getFormatColor = (reportFormat: string) => {
@@ -105,19 +114,6 @@ export function RecentReportsTable({ reports }: RecentReportsTableProps) {
             />
           </div>
 
-          {/* Format Filter */}
-          <Select value={formatFilter} onValueChange={setFormatFilter}>
-            <SelectTrigger className="w-24 h-8">
-              <SelectValue placeholder="Format" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="PDF">PDF</SelectItem>
-              <SelectItem value="PPTX">PPTX</SelectItem>
-              <SelectItem value="XLSX">XLSX</SelectItem>
-              <SelectItem value="HTML">HTML</SelectItem>
-            </SelectContent>
-          </Select>
 
           {/* Type Filter */}
           <Select value={typeFilter} onValueChange={setTypeFilter}>
@@ -142,7 +138,7 @@ export function RecentReportsTable({ reports }: RecentReportsTableProps) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Report Name</TableHead>
+                <TableHead>Campaign Name</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Generated</TableHead>
                 <TableHead>By</TableHead>
@@ -157,7 +153,7 @@ export function RecentReportsTable({ reports }: RecentReportsTableProps) {
                       <div className="p-2 rounded-lg bg-secondary">
                         <FileText className="w-4 h-4 text-primary" />
                       </div>
-                      <p className="font-medium">{report.name}</p>
+                      <p className="font-medium">{report.name || report?.report?.title || report?.campaign_name || "Untitled Campaign"}</p>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -175,16 +171,32 @@ export function RecentReportsTable({ reports }: RecentReportsTableProps) {
                     </span>
                   </TableCell>
                   <TableCell>
-                    <span className="text-sm">{report.generatedBy}</span>
+                    <span className="text-sm">{report.generatedBy || "AI Agent"}</span>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       <Button variant="ghost" size="icon" onClick={() => handleView(report)}>
                         <Eye className="w-4 h-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDownload(report)}>
-                        <Download className="w-4 h-4" />
-                      </Button>
+
+                      {/* <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <Download className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => handleDownloadWord(report)}>
+                            <FileText className="w-4 h-4 mr-2" />
+                            Download Word
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleDownloadExcel(report)}>
+                            <Download className="w-4 h-4 mr-2" />
+                            Download Excel
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu> */}
+
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon">
@@ -192,10 +204,6 @@ export function RecentReportsTable({ reports }: RecentReportsTableProps) {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => handleShare(report)}>
-                            <Share2 className="w-4 h-4 mr-2" />
-                            Share
-                          </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             className="text-destructive"

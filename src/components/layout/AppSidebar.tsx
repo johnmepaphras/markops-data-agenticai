@@ -176,24 +176,24 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                   <span className={cn("flex-1", isHighlighted && "bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent font-semibold")}>
                     {item.name}
                   </span>
-                  {badge && (
+                  {/* {badge && (
                     <Badge
                       variant={item.name === "Alerts" ? "critical" : "secondary"}
                       className="h-5 min-w-5 flex items-center justify-center text-[10px]"
                     >
                       {badge}
                     </Badge>
-                  )}
+                  )} */}
                 </>
               )}
-              {collapsed && badge && (
+              {/* {collapsed && badge && (
                 <Badge
                   variant={item.name === "Alerts" ? "critical" : "secondary"}
                   className="absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center text-[9px] p-0"
                 >
                   {badge}
                 </Badge>
-              )}
+              )} */}
             </NavLink>
           );
         })}

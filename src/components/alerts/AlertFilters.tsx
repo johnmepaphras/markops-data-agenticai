@@ -7,7 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Filter, Download } from "lucide-react";
+import { Search } from "lucide-react";
+import { DateRangePicker, DateRangeValue } from "@/components/ui/date-range-picker";
 
 interface AlertFiltersProps {
   searchQuery: string;
@@ -18,8 +19,8 @@ interface AlertFiltersProps {
   onCategoryChange: (value: string) => void;
   statusFilter: string;
   onStatusChange: (value: string) => void;
-  dateFilter: string;
-  onDateChange: (value: string) => void;
+  dateFilter: DateRangeValue;
+  onDateChange: (value: DateRangeValue) => void;
   onExport: () => void;
 }
 
@@ -63,20 +64,6 @@ export function AlertFilters({
           </SelectContent>
         </Select>
 
-        <Select value={categoryFilter} onValueChange={onCategoryChange}>
-          <SelectTrigger className="w-[130px]">
-            <SelectValue placeholder="Category" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Categories</SelectItem>
-            <SelectItem value="budget">Budget</SelectItem>
-            <SelectItem value="campaign">Campaign</SelectItem>
-            <SelectItem value="lead">Lead</SelectItem>
-            <SelectItem value="social">Social</SelectItem>
-            <SelectItem value="system">System</SelectItem>
-          </SelectContent>
-        </Select>
-
         <Select value={statusFilter} onValueChange={onStatusChange}>
           <SelectTrigger className="w-[130px]">
             <SelectValue placeholder="Status" />
@@ -85,26 +72,15 @@ export function AlertFilters({
             <SelectItem value="all">All Status</SelectItem>
             <SelectItem value="open">Open</SelectItem>
             <SelectItem value="acknowledged">Acknowledged</SelectItem>
-            <SelectItem value="resolved">Resolved</SelectItem>
             <SelectItem value="dismissed">Dismissed</SelectItem>
           </SelectContent>
         </Select>
 
-        <Select value={dateFilter} onValueChange={onDateChange}>
-          <SelectTrigger className="w-[130px]">
-            <SelectValue placeholder="Date" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Time</SelectItem>
-            <SelectItem value="today">Today</SelectItem>
-            <SelectItem value="week">This Week</SelectItem>
-            <SelectItem value="month">This Month</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Button variant="outline" size="icon" onClick={onExport}>
-          <Download className="w-4 h-4" />
-        </Button>
+        <DateRangePicker
+          value={dateFilter}
+          onChange={onDateChange}
+          align="right"
+        />
       </div>
     </div>
   );

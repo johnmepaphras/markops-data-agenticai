@@ -245,9 +245,6 @@ export function DashboardCustomizer({
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-xs">
-                          {widget.width}
-                        </Badge>
                         <Switch
                           checked={widget.enabled}
                           onCheckedChange={(checked) =>
