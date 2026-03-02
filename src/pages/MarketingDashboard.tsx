@@ -34,6 +34,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  AreaChart,
+  Area,
   BarChart,
   Bar,
   XAxis,
@@ -42,6 +44,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   Label,
+  Cell,
 } from "recharts";
 import { MetricCardsGridSkeleton, ChartSkeleton } from "@/components/ui/loading-skeletons";
 import { mockCampaigns } from "@/lib/mock-data";
@@ -101,13 +104,158 @@ const formatMetricName = (id: string) => {
 };
 
 function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
+  if (value >= 1000000) return `₹${(value / 1000000).toFixed(1)}M`;
+  if (value >= 1000) return `₹${(value / 1000).toFixed(1)}K`;
+  return `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
 }
+
+const DashboardGraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }) => {
+  const gData = graph.graph_data || graph;
+  const metricName = graph.metric_name || graph.metric;
+
+  const isRate = metricName.toLowerCase().includes("rate") || metricName.toLowerCase() === "ctr";
+  const isMoney = ['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost'].some(k => metricName.toLowerCase().includes(k));
+
+  const formatValue = (val: any) => {
+    const num = parseFloat(val);
+    if (isNaN(num)) return val;
+    if (isRate) return `${(num * 100).toFixed(1)}%`;
+    if (isMoney) return `₹${num.toLocaleString()}`;
+    return num.toLocaleString();
+  };
+
+  if (graph.type === "line" || graph.graph_type === "line") {
+    const xArr = graph.x || gData.x || [];
+    const yArr = graph.y || gData.y || [];
+    const chartData = Array.isArray(xArr) ? xArr.map((xVal: string, i: number) => ({
+      name: xVal?.split(" ")[0] || `P${i}`,
+      value: Array.isArray(yArr) ? yArr[i] : 0,
+    })) : [];
+
+    if (chartData.length === 0) return null;
+
+    return (
+      <Card className="h-full">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Activity className="w-4 h-4 text-primary" />
+            {formatMetricName(metricName)}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 25, bottom: 40 }}>
+                <defs>
+                  <linearGradient id={`grad-${index}`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(val) => formatUSDate(val)}
+                  angle={-45}
+                  textAnchor="end"
+                  height={50}
+                  interval={0}
+                >
+                  <Label value="Timeline" position="insideBottom" offset={-15} fontSize={10} fontWeight={600} fill="hsl(var(--muted-foreground))" />
+                </XAxis>
+                <YAxis
+                  tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={formatValue}
+                >
+                  <Label
+                    value={isRate ? "Rate (%)" : isMoney ? "Value (₹)" : "Value"}
+                    angle={-90}
+                    position="insideLeft"
+                    fontSize={10}
+                    offset={-15}
+                    fontWeight={600}
+                    fill="hsl(var(--muted-foreground))"
+                  />
+                </YAxis>
+                <Tooltip
+                  contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "11px" }}
+                  formatter={(val: any) => [formatValue(val), "Value"]}
+                  labelFormatter={(label) => formatUSDate(label)}
+                />
+                <Area type="monotone" dataKey="value" stroke="hsl(var(--primary))" strokeWidth={2} fill={`url(#grad-${index})`} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (graph.type === "histogram" || graph.graph_type === "histogram") {
+    const binsArr = gData.bins || [];
+    const countsArr = gData.counts || [];
+
+    const chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
+      bin: bin,
+      count: Array.isArray(countsArr) ? countsArr[i] : 0,
+    })) : [];
+
+    if (chartData.length === 0) return null;
+
+    return (
+      <Card className="h-full">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-accent" />
+            {formatMetricName(metricName)}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 10, right: 10, left: 25, bottom: 40 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                <XAxis dataKey="bin" tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={formatValue}>
+                  <Label
+                    value={`${formatMetricName(metricName)} Range ${isRate ? "(%)" : isMoney ? "(₹)" : ""}`}
+                    position="insideBottom"
+                    offset={-10}
+                    fontSize={10}
+                    fontWeight={600}
+                    fill="hsl(var(--muted-foreground))"
+                  />
+                </XAxis>
+                <YAxis tick={{ fontSize: 9, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false}>
+                  <Label
+                    value="Count"
+                    angle={-90}
+                    position="insideLeft"
+                    fontSize={10}
+                    offset={-15}
+                    fontWeight={600}
+                    fill="hsl(var(--muted-foreground))"
+                  />
+                </YAxis>
+                <Tooltip
+                  contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "11px" }}
+                  formatter={(value: any, name: any, props: any) => [value, "Frequency", `Range: ${formatValue(props.payload.bin)}`]}
+                />
+                <Bar dataKey="count" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return null;
+};
 
 export default function MarketingDashboard() {
   const [isLoading, setIsLoading] = useState(true);
@@ -209,7 +357,7 @@ export default function MarketingDashboard() {
     active_campaigns: Activity,
   };
 
-  const [histograms, setHistograms] = useState<any[]>([]);
+  const [allGraphs, setAllGraphs] = useState<any[]>([]);
 
   const loadDashboard = async (sDate?: string, eDate?: string) => {
     try {
@@ -249,11 +397,8 @@ export default function MarketingDashboard() {
         }
       }
 
-      // Extract histograms
-      const histGraphs = data.graphs.filter(
-        (g: any) => (g.graph_type === "histogram" || g.type === "histogram")
-      );
-      setHistograms(histGraphs);
+      // Update all graphs
+      setAllGraphs(data.graphs || []);
     } catch (err) {
       console.error("Dashboard load failed", err);
     } finally {
@@ -419,10 +564,16 @@ export default function MarketingDashboard() {
                   <div className="h-[300px] w-full flex items-center justify-center">
                     {chartData && chartData.length > 0 ? (
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
+                        <AreaChart
                           data={chartData}
-                          margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                          margin={{ top: 10, right: 10, left: 50, bottom: 40 }}
                         >
+                          <defs>
+                            <linearGradient id="colorPerf" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
+                              <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
                           <CartesianGrid
                             strokeDasharray="3 3"
                             stroke="hsl(var(--border))"
@@ -438,23 +589,36 @@ export default function MarketingDashboard() {
                             textAnchor="end"
                             height={60}
                             interval={0}
-                          />
+                          >
+                            <Label value="Timeline" position="bottom" offset={0} fontSize={12} fontWeight={700} fill="hsl(var(--muted-foreground))" />
+                          </XAxis>
                           <YAxis
                             axisLine={false}
                             tickLine={false}
-                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                            tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                            tickFormatter={(val) => {
+                              const metric = dashboardData?.graphs?.find((g: any) => g.graph_type === "line" || g.type === "line")?.metric_name?.toLowerCase() || '';
+                              const isRate = metric.includes('rate') || metric === 'ctr';
+                              const isMoney = ['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost'].some(k => metric.includes(k));
+                              if (isRate) return `${(val * 100).toFixed(1)}%`;
+                              if (isMoney) return val >= 1000 ? `₹${(val / 1000).toFixed(1)}K` : `₹${val}`;
+                              return val;
+                            }}
                           >
                             <Label
-                              value={
-                                dashboardData?.graphs?.find((g: any) => g.graph_type === "line")?.metric_name?.toLowerCase()?.includes("rate") ? "Performance (%)"
-                                  : "Value"
-                              }
+                              value={(() => {
+                                const metric = dashboardData?.graphs?.find((g: any) => g.graph_type === "line" || g.type === "line")?.metric_name?.toLowerCase() || '';
+                                const name = metric.replace(/_/g, ' ');
+                                const isRate = metric.includes('rate') || metric === 'ctr';
+                                const isMoney = ['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost'].some(k => metric.includes(k));
+                                return `${name.charAt(0).toUpperCase() + name.slice(1)} ${isRate ? '(%)' : isMoney ? '(₹)' : ''}`;
+                              })()}
                               angle={-90}
                               position="insideLeft"
-                              offset={-5}
+                              offset={-35}
                               fill="hsl(var(--muted-foreground))"
-                              fontSize={14}
-                              fontWeight={600}
+                              fontSize={12}
+                              fontWeight={700}
                             />
                           </YAxis>
                           <Tooltip
@@ -466,18 +630,23 @@ export default function MarketingDashboard() {
                             }}
                             labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 600 }}
                             formatter={(value: any) => {
+                              const metric = dashboardData?.graphs?.find((g: any) => g.graph_type === "line" || g.type === "line")?.metric_name?.toLowerCase() || '';
                               const numValue = Number(value);
-                              return [numValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), "Value"];
+                              if (metric.includes('rate') || metric === 'ctr') return [`${(numValue * 100).toFixed(2)}%`, "Value"];
+                              if (['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost'].some(k => metric.includes(k))) return [`₹${numValue.toLocaleString()}`, "Value"];
+                              return [numValue.toLocaleString(), "Value"];
                             }}
                             labelFormatter={(label) => formatUSDate(label)}
                           />
-                          <Bar
+                          <Area
+                            type="monotone"
                             dataKey="value"
-                            fill="hsl(var(--primary))"
-                            radius={[4, 4, 0, 0]}
-                            barSize={30}
+                            stroke="hsl(var(--primary))"
+                            strokeWidth={3}
+                            fillOpacity={1}
+                            fill="url(#colorPerf)"
                           />
-                        </BarChart>
+                        </AreaChart>
                       </ResponsiveContainer>
                     ) : (
                       <div className="flex flex-col items-center justify-center text-muted-foreground gap-2 animate-fade-in">
@@ -531,75 +700,12 @@ export default function MarketingDashboard() {
               </Card>
             )}
 
-            {/* Histograms Section */}
-            {histograms.length > 0 && (
+            {/* All Graphs Section */}
+            {allGraphs.length > 0 && (
               <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {histograms.map((hist, idx) => {
-                  const mName = hist.metric_name || hist.metric;
-                  const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe"];
-                  const displayTitle = shortMetrics.includes(mName.toLowerCase())
-                    ? mName.toUpperCase() : mName === "budget" ? "Budget"
-                      : mName.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
-
-                  const unit = mName.toLowerCase().includes("rate") || mName.toLowerCase() === "ctr" ? "(%)"
-                    : mName.toLowerCase().includes("spend") || mName.toLowerCase() === "cpc" || mName.toLowerCase() === "aoe" || mName.toLowerCase() === "cac" ? "(₹)"
-                      : "(Count)";
-
-                  const hData = hist.graph_data || hist;
-                  const binsArr = hData?.bins || [];
-                  const countsArr = hData?.counts || [];
-
-                  const chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
-                    bin: typeof bin === "number" ? bin.toFixed(2) : String(bin || i),
-                    count: Array.isArray(countsArr) ? countsArr[i] : 0,
-                  })) : [];
-
-                  if (chartData.length === 0) return null;
-
-
-                  return (
-                    <Card key={idx}>
-                      <CardHeader>
-                        <CardTitle className="text-base flex items-center gap-2">
-                          <BarChart3 className="w-4 h-4 text-primary" />
-                          {displayTitle}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="h-[200px] w-full">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={chartData}>
-                              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                              <XAxis dataKey="bin" tick={{ fontSize: 9 }} axisLine={false} tickLine={false}>
-                                <Label
-                                  value={`${formatMetricName(hist.metric_name || hist.metric)} Range ${(hist.metric_name || hist.metric).toLowerCase().includes("rate") || (hist.metric_name || hist.metric).toLowerCase() === "ctr" ? "(%)"
-                                    : (hist.metric_name || hist.metric).toLowerCase().includes("spend") || (hist.metric_name || hist.metric).toLowerCase().includes("cost") || (hist.metric_name || hist.metric).toLowerCase() === "aov" || (hist.metric_name || hist.metric).toLowerCase() === "cac" ? "(₹)"
-                                      : ""
-                                    }`}
-                                  position="insideBottom"
-                                  offset={-5}
-                                  fontSize={10}
-                                />
-                              </XAxis>
-                              <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false}>
-                                <Label value="Frequency" angle={-90} position="insideLeft" fontSize={10} offset={10} />
-                              </YAxis>
-                              <Tooltip
-                                contentStyle={{
-                                  backgroundColor: "hsl(var(--card))",
-                                  border: "1px solid hsl(var(--border))",
-                                  borderRadius: "8px",
-                                  fontSize: "12px"
-                                }}
-                              />
-                              <Bar dataKey="count" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} />
-                            </BarChart>
-                          </ResponsiveContainer>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
+                {allGraphs.map((graph, idx) => (
+                  <DashboardGraphRenderer key={idx} graph={graph} index={idx} />
+                ))}
               </div>
             )}
           </div>
