@@ -162,7 +162,6 @@ const DashboardGraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph
                   angle={-45}
                   textAnchor="end"
                   height={50}
-                  interval={0}
                 >
                   <Label value="Timeline" position="insideBottom" offset={-15} fontSize={10} fontWeight={600} fill="hsl(var(--muted-foreground))" />
                 </XAxis>
@@ -588,7 +587,6 @@ export default function MarketingDashboard() {
                             angle={-45}
                             textAnchor="end"
                             height={60}
-                            interval={0}
                           >
                             <Label value="Timeline" position="bottom" offset={0} fontSize={12} fontWeight={700} fill="hsl(var(--muted-foreground))" />
                           </XAxis>
