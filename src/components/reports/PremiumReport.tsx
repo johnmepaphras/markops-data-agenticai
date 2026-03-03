@@ -11,6 +11,14 @@ import {
     Lightbulb, CheckCircle2, AlertTriangle, ShieldCheck, Zap,
     ArrowLeft, FileSpreadsheet, FileText
 } from "lucide-react";
+import {
+    Carousel,
+    CarouselContent,
+    CarouselItem,
+    CarouselNext,
+    CarouselPrevious,
+} from "@/components/ui/carousel";
+import { formatUSDate } from "@/lib/format-utils";
 import { PremiumReportData, ReportContent, ReportService } from "../../services/report.service";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -171,14 +179,20 @@ const ExecutiveInsights: React.FC<{ text: string }> = ({ text }) => {
     );
 };
 
-const GraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }) => {
-    const gData = graph.graph_data || {};
+const SingleGraphRenderer: React.FC<{ graph: any; index: string | number }> = ({ graph, index }) => {
+    const gData = graph.graph_data || graph;
     const metricName = graph.metric_name || graph.metric;
 
-    const formatMetricName = (name: string) => {
-        const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov"];
-        if (shortMetrics.includes(name.toLowerCase())) return name.toUpperCase();
-        return name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+    const isRate = metricName.toLowerCase().includes("rate") || metricName.toLowerCase() === "ctr";
+    const isMoney = ['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost'].some(k => metricName.toLowerCase().includes(k));
+
+    const formatValue = (val: any) => {
+        const num = parseFloat(val);
+        if (isNaN(num)) return val;
+        // In reports, rate might be 0-100 or 0-1. Let's assume matches dashboard.
+        if (isRate) return `${(num * 100).toFixed(1)}%`;
+        if (isMoney) return `₹${num.toLocaleString()}`;
+        return num.toLocaleString();
     };
 
     if (graph.graph_type === "line" || graph.type === "line") {
@@ -191,12 +205,8 @@ const GraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }
 
         if (chartData.length === 0) return null;
         return (
-            <div className="bg-white border border-[#E2E8F0] p-6 rounded-[32px] shadow-sm">
-                <h3 className="text-sm font-black text-[#1E293B] mb-4 flex items-center gap-2 uppercase tracking-tight">
-                    <Activity className="w-4 h-4 text-[#4F46E5]" />
-                    {formatMetricName(metricName)} Trend
-                </h3>
-                <div className="h-[250px] w-full">
+            <div className="h-full w-full">
+                <div className="h-[250px] w-full mt-2">
                     <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={chartData} margin={{ left: 10, right: 10, top: 10, bottom: 20 }}>
                             <defs>
@@ -206,14 +216,16 @@ const GraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }
                                 </linearGradient>
                             </defs>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                            <XAxis dataKey="name" tick={{ fontSize: 8, fill: '#94A3B8' }} axisLine={false} tickLine={false}>
+                            <XAxis dataKey="name" tick={{ fontSize: 8, fill: '#94A3B8' }} axisLine={false} tickLine={false} tickFormatter={formatUSDate}>
                                 <Label value="Timeline" position="insideBottom" offset={-10} fontSize={8} fontWeight={700} fill="#94A3B8" />
                             </XAxis>
-                            <YAxis tick={{ fontSize: 8, fill: '#94A3B8' }} axisLine={false} tickLine={false}>
-                                <Label value={metricName.toLowerCase().includes("rate") || metricName.toLowerCase() === "ctr" ? "Value (%)" : "Value"} angle={-90} position="insideLeft" offset={5} fontSize={8} fontWeight={700} fill="#94A3B8" />
+                            <YAxis tick={{ fontSize: 8, fill: '#94A3B8' }} axisLine={false} tickLine={false} tickFormatter={formatValue}>
+                                <Label value={isRate ? "Rate (%)" : isMoney ? "Value (₹)" : "Value"} angle={-90} position="insideLeft" offset={5} fontSize={8} fontWeight={700} fill="#94A3B8" />
                             </YAxis>
                             <Tooltip
                                 contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                                formatter={(val: any) => [formatValue(val), "Value"]}
+                                labelFormatter={formatUSDate}
                             />
                             <Area type="monotone" dataKey="value" stroke="#4F46E5" strokeWidth={3} fillOpacity={1} fill={`url(#colorLine${index})`} />
                         </AreaChart>
@@ -224,35 +236,31 @@ const GraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }
     }
 
     if (graph.graph_type === "histogram" || graph.type === "histogram") {
-        const hRes = graph.graph_data || graph;
-        const binsArr = hRes.bins || [];
-        const countsArr = hRes.counts || [];
+        const binsArr = gData.bins || graph.bins || [];
+        const countsArr = gData.counts || graph.counts || [];
 
         const chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
-            bin: typeof bin === "number" ? bin.toFixed(2) : String(bin || i),
+            bin: bin,
             count: Array.isArray(countsArr) ? countsArr[i] : 0,
         })) : [];
 
         if (chartData.length === 0) return null;
         return (
-            <div className="bg-white border border-[#E2E8F0] p-6 rounded-[32px] shadow-sm">
-                <h3 className="text-sm font-black text-[#1E293B] mb-4 flex items-center gap-2 uppercase tracking-tight">
-                    <BarChart3 className="w-4 h-4 text-[#EC4899]" />
-                    {formatMetricName(metricName)} Distribution
-                </h3>
-                <div className="h-[250px] w-full">
+            <div className="h-full w-full">
+                <div className="h-[250px] w-full mt-2">
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={chartData} margin={{ left: 10, right: 10, top: 10, bottom: 20 }}>
                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
-                            <XAxis dataKey="bin" tick={{ fontSize: 9, fill: '#94A3B8' }} axisLine={false} tickLine={false}>
-                                <Label value={`${formatMetricName(metricName)} Range`} position="insideBottom" offset={-10} fontSize={8} fontWeight={700} fill="#94A3B8" />
+                            <XAxis dataKey="bin" tick={{ fontSize: 9, fill: '#94A3B8' }} axisLine={false} tickLine={false} tickFormatter={formatValue}>
+                                <Label value={`${metricName.toUpperCase()} Range`} position="insideBottom" offset={-10} fontSize={8} fontWeight={700} fill="#94A3B8" />
                             </XAxis>
                             <YAxis tick={{ fontSize: 9, fill: '#94A3B8' }} axisLine={false} tickLine={false}>
-                                <Label value="Count" angle={-90} position="insideLeft" offset={5} fontSize={8} fontWeight={700} fill="#94A3B8" />
+                                <Label value="Frequency" angle={-90} position="insideLeft" offset={5} fontSize={8} fontWeight={700} fill="#94A3B8" />
                             </YAxis>
                             <Tooltip
                                 cursor={{ fill: '#F8FAFC' }}
                                 contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                                formatter={(value: any, name: any, props: any) => [value, "Frequency", `Range: ${formatValue(props.payload.bin)}`]}
                             />
                             <Bar dataKey="count" fill="#EC4899" radius={[4, 4, 0, 0]} />
                         </BarChart>
@@ -262,6 +270,46 @@ const GraphRenderer: React.FC<{ graph: any; index: number }> = ({ graph, index }
         );
     }
     return null;
+};
+
+const GroupedGraphRenderer: React.FC<{ metricName: string; graphs: any[]; index: number }> = ({ metricName, graphs, index }) => {
+    if (!graphs || graphs.length === 0) return null;
+
+    const formatMetricName = (name: string) => {
+        const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov"];
+        if (shortMetrics.includes(name.toLowerCase())) return name.toUpperCase();
+        return name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+    };
+
+    return (
+        <div className="bg-white border border-[#E2E8F0] p-6 rounded-[32px] shadow-sm flex flex-col h-full">
+            <h3 className="text-sm font-black text-[#1E293B] mb-4 flex items-center gap-2 uppercase tracking-tight">
+                {graphs.some(g => g.type === "line" || g.graph_type === "line") ? (
+                    <Activity className="w-4 h-4 text-[#4F46E5]" />
+                ) : (
+                    <BarChart3 className="w-4 h-4 text-[#EC4899]" />
+                )}
+                {formatMetricName(metricName)}
+            </h3>
+            <div className="flex-1">
+                <Carousel className="w-full">
+                    <CarouselContent>
+                        {graphs.map((graph, gIdx) => (
+                            <CarouselItem key={gIdx}>
+                                <SingleGraphRenderer graph={graph} index={`${index}-${gIdx}`} />
+                            </CarouselItem>
+                        ))}
+                    </CarouselContent>
+                    {graphs.length > 1 && (
+                        <div className="flex items-center justify-center gap-2 mt-4">
+                            <CarouselPrevious className="static translate-y-0 h-6 w-6 border-[#E2E8F0] text-[#64748B]" />
+                            <CarouselNext className="static translate-y-0 h-6 w-6 border-[#E2E8F0] text-[#64748B]" />
+                        </div>
+                    )}
+                </Carousel>
+            </div>
+        </div>
+    );
 };
 
 export const PremiumReport: React.FC<PremiumReportProps> = ({
@@ -835,8 +883,15 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({
                                         <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-[#E2E8F0]" />
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                        {campaign.graphs?.map((graph, gidx) => (
-                                            <GraphRenderer key={`${cidx}-${gidx}`} graph={graph} index={gidx} />
+                                        {Object.entries(
+                                            (campaign.graphs || []).reduce((acc: any, graph: any) => {
+                                                const name = graph.metric_name || graph.metric;
+                                                if (!acc[name]) acc[name] = [];
+                                                acc[name].push(graph);
+                                                return acc;
+                                            }, {})
+                                        ).map(([mName, graphs], idx) => (
+                                            <GroupedGraphRenderer key={`${cidx}-${mName}`} metricName={mName} graphs={graphs as any[]} index={idx} />
                                         ))}
                                     </div>
                                 </div>
