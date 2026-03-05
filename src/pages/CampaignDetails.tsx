@@ -28,13 +28,6 @@ import {
   LineChart,
   Line,
 } from "recharts";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@/components/ui/carousel";
 import { formatUSDate } from "@/lib/format-utils";
 
 const SingleGraphRenderer: React.FC<{ graph: any; index: string | number }> = ({ graph, index }) => {
@@ -125,10 +118,20 @@ const SingleGraphRenderer: React.FC<{ graph: any; index: string | number }> = ({
     const binsArr = gData.bins || graph.bins || [];
     const countsArr = gData.counts || graph.counts || [];
 
-    const chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
+    let chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
       bin: bin,
       count: Array.isArray(countsArr) ? countsArr[i] : 0,
     })) : [];
+
+    // Filter out 0 bin for better visualization
+    if (chartData.length > 0) {
+      const firstValidIndex = chartData.findIndex(d => d.bin !== 0);
+      if (firstValidIndex > 0) {
+        chartData = chartData.slice(firstValidIndex);
+      } else if (firstValidIndex === -1) {
+        chartData = [];
+      }
+    }
 
     if (chartData.length === 0) return null;
 
@@ -193,21 +196,13 @@ const GroupedGraphRenderer: React.FC<{ metricName: string; graphs: any[]; index:
         )}
         <h3 className="text-base font-semibold">{formatMetricName(metricName)}</h3>
       </div>
-      <Carousel className="w-full">
-        <CarouselContent>
-          {graphs.map((graph, gIdx) => (
-            <CarouselItem key={gIdx}>
-              <SingleGraphRenderer graph={graph} index={`${index}-${gIdx}`} />
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-        {graphs.length > 1 && (
-          <div className="flex items-center justify-center gap-2 mt-4">
-            <CarouselPrevious className="static translate-y-0 h-6 w-6" />
-            <CarouselNext className="static translate-y-0 h-6 w-6" />
+      <div className="flex flex-col gap-8">
+        {graphs.map((graph, gIdx) => (
+          <div key={gIdx} className="w-full">
+            <SingleGraphRenderer graph={graph} index={`${index}-${gIdx}`} />
           </div>
-        )}
-      </Carousel>
+        ))}
+      </div>
     </div>
   );
 };

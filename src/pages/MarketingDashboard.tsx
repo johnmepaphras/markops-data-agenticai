@@ -46,13 +46,6 @@ import {
   Label,
   Cell,
 } from "recharts";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@/components/ui/carousel";
 import { MetricCardsGridSkeleton, ChartSkeleton } from "@/components/ui/loading-skeletons";
 import { mockCampaigns } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
@@ -198,10 +191,21 @@ const SingleGraphRenderer: React.FC<{ graph: any; index: string | number }> = ({
     const binsArr = gData.bins || [];
     const countsArr = gData.counts || [];
 
-    const chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
+    let chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
       bin: bin,
       count: Array.isArray(countsArr) ? countsArr[i] : 0,
     })) : [];
+
+    // Filter out 0 bin for better visualization
+    if (chartData.length > 0) {
+      const firstValidIndex = chartData.findIndex(d => d.bin !== 0);
+      if (firstValidIndex > 0) {
+        chartData = chartData.slice(firstValidIndex);
+      } else if (firstValidIndex === -1) {
+        // If all bins are 0, might as well clear it or keep empty
+        chartData = [];
+      }
+    }
 
     if (chartData.length === 0) return null;
 
@@ -262,24 +266,14 @@ const DashboardGraphRenderer: React.FC<{ metricName: string; graphs: any[]; inde
           {formatMetricName(metricName)}
         </CardTitle>
       </CardHeader>
-      <CardContent className="px-0">
-        <Carousel className="w-full">
-          <CarouselContent>
-            {graphs.map((graph, gIdx) => (
-              <CarouselItem key={gIdx}>
-                <div className="px-6 pb-2">
-                  <SingleGraphRenderer graph={graph} index={`${index}-${gIdx}`} />
-                </div>
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          {graphs.length > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-2">
-              <CarouselPrevious className="static translate-y-0 h-6 w-6" />
-              <CarouselNext className="static translate-y-0 h-6 w-6" />
+      <CardContent className="px-6 pb-6">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+          {graphs.map((graph, gIdx) => (
+            <div key={gIdx} className="w-full h-full">
+              <SingleGraphRenderer graph={graph} index={`${index}-${gIdx}`} />
             </div>
-          )}
-        </Carousel>
+          ))}
+        </div>
       </CardContent>
     </Card>
   );
@@ -293,6 +287,7 @@ export default function MarketingDashboard() {
   const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
   const [startDate, setStartDate] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [sourceType, setSourceType] = useState("google_analytics");
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [chartData, setChartData] = useState<any[]>([]);
   const [selectedMetricIds, setSelectedMetricIds] = useState<string[]>([
@@ -387,12 +382,12 @@ export default function MarketingDashboard() {
 
   const [allGraphs, setAllGraphs] = useState<any[]>([]);
 
-  const loadDashboard = async (sDate?: string, eDate?: string) => {
+  const loadDashboard = async (sDate?: string, eDate?: string, sType?: string) => {
     try {
       setIsLoading(true);
 
       const params: any = {
-        source_type: "google_analytics",
+        source_type: sType || sourceType,
       };
 
       const finalStartDate = sDate || startDate;
@@ -498,6 +493,21 @@ export default function MarketingDashboard() {
                 loadDashboard(s, e);
               }}
             />
+            <Select
+              value={sourceType}
+              onValueChange={(val) => {
+                setSourceType(val);
+                loadDashboard(undefined, undefined, val);
+              }}
+            >
+              <SelectTrigger className="w-[180px] h-9">
+                <SelectValue placeholder="Select Platform" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="google_analytics">Google Analytics</SelectItem>
+                <SelectItem value="facebook_ads">Facebook Ads</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <p className="text-muted-foreground">
@@ -586,7 +596,12 @@ export default function MarketingDashboard() {
             {hasPerformanceChart && (
               <Card className="xl:col-span-2">
                 <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>Performance Over Time</CardTitle>
+                  <div>
+                    <CardTitle>Performance Over Time</CardTitle>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Aggregated daily performance trend for your selected platform and date range.
+                    </p>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <div className="h-[300px] w-full flex items-center justify-center">
@@ -634,17 +649,16 @@ export default function MarketingDashboard() {
                           >
                             <Label
                               value={(() => {
-                                const metric = dashboardData?.graphs?.find((g: any) => g.graph_type === "line" || g.type === "line")?.metric_name?.toLowerCase() || '';
-                                const name = metric.replace(/_/g, ' ');
-                                const isRate = metric.includes('rate') || metric === 'ctr';
-                                const isMoney = ['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost'].some(k => metric.includes(k));
-                                return `${name.charAt(0).toUpperCase() + name.slice(1)} ${isRate ? '(%)' : isMoney ? '(₹)' : ''}`;
+                                const metric = dashboardData?.graphs?.find((g: any) => g.graph_type === "line" || g.type === "line")?.metric_name || 'Performance';
+                                const isRate = metric.toLowerCase().includes('rate') || metric.toLowerCase() === 'ctr';
+                                const isMoney = ['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost'].some(k => metric.toLowerCase().includes(k));
+                                return `${formatMetricName(metric)} ${isRate ? '(%)' : isMoney ? '(₹)' : ''}`;
                               })()}
                               angle={-90}
                               position="insideLeft"
                               offset={-35}
                               fill="hsl(var(--muted-foreground))"
-                              fontSize={12}
+                              fontSize={11}
                               fontWeight={700}
                             />
                           </YAxis>
@@ -729,7 +743,7 @@ export default function MarketingDashboard() {
 
             {/* All Graphs Section */}
             {allGraphs.length > 0 && (
-              <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="xl:col-span-3 grid grid-cols-1 gap-6">
                 {Object.entries(
                   allGraphs.reduce((acc: any, graph: any) => {
                     const name = graph.metric_name || graph.metric;
