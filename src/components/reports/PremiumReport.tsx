@@ -11,13 +11,6 @@ import {
     Lightbulb, CheckCircle2, AlertTriangle, ShieldCheck, Zap,
     ArrowLeft, FileSpreadsheet, FileText
 } from "lucide-react";
-import {
-    Carousel,
-    CarouselContent,
-    CarouselItem,
-    CarouselNext,
-    CarouselPrevious,
-} from "@/components/ui/carousel";
 import { formatUSDate } from "@/lib/format-utils";
 import { PremiumReportData, ReportContent, ReportService } from "../../services/report.service";
 import { Button } from "../ui/button";
@@ -239,10 +232,20 @@ const SingleGraphRenderer: React.FC<{ graph: any; index: string | number }> = ({
         const binsArr = gData.bins || graph.bins || [];
         const countsArr = gData.counts || graph.counts || [];
 
-        const chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
+        let chartData = Array.isArray(binsArr) ? binsArr.map((bin: number, i: number) => ({
             bin: bin,
             count: Array.isArray(countsArr) ? countsArr[i] : 0,
         })) : [];
+
+        // Filter out 0 bin for better visualization
+        if (chartData.length > 0) {
+            const firstValidIndex = chartData.findIndex(d => d.bin !== 0);
+            if (firstValidIndex > 0) {
+                chartData = chartData.slice(firstValidIndex);
+            } else if (firstValidIndex === -1) {
+                chartData = [];
+            }
+        }
 
         if (chartData.length === 0) return null;
         return (
@@ -291,22 +294,12 @@ const GroupedGraphRenderer: React.FC<{ metricName: string; graphs: any[]; index:
                 )}
                 {formatMetricName(metricName)}
             </h3>
-            <div className="flex-1">
-                <Carousel className="w-full">
-                    <CarouselContent>
-                        {graphs.map((graph, gIdx) => (
-                            <CarouselItem key={gIdx}>
-                                <SingleGraphRenderer graph={graph} index={`${index}-${gIdx}`} />
-                            </CarouselItem>
-                        ))}
-                    </CarouselContent>
-                    {graphs.length > 1 && (
-                        <div className="flex items-center justify-center gap-2 mt-4">
-                            <CarouselPrevious className="static translate-y-0 h-6 w-6 border-[#E2E8F0] text-[#64748B]" />
-                            <CarouselNext className="static translate-y-0 h-6 w-6 border-[#E2E8F0] text-[#64748B]" />
-                        </div>
-                    )}
-                </Carousel>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                {graphs.map((graph, gIdx) => (
+                    <div key={gIdx} className="w-full h-full">
+                        <SingleGraphRenderer graph={graph} index={`${index}-${gIdx}`} />
+                    </div>
+                ))}
             </div>
         </div>
     );
@@ -882,7 +875,7 @@ export const PremiumReport: React.FC<PremiumReportProps> = ({
                                         </Badge>
                                         <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-[#E2E8F0]" />
                                     </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    <div className="grid grid-cols-1 gap-6">
                                         {Object.entries(
                                             (campaign.graphs || []).reduce((acc: any, graph: any) => {
                                                 const name = graph.metric_name || graph.metric;
