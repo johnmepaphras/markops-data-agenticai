@@ -504,7 +504,7 @@ export default function MarketingDashboard() {
                 <SelectValue placeholder="Select Platform" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="google_analytics">Google Analytics</SelectItem>
+                <SelectItem value="google_analytics">Google Ads</SelectItem>
                 <SelectItem value="facebook_ads">Facebook Ads</SelectItem>
               </SelectContent>
             </Select>
