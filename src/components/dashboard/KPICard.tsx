@@ -117,7 +117,12 @@ export function KPICard({
     }
   };
 
-  const isIntegerMetric = title.toLowerCase().includes("active campaigns") || title.toLowerCase().includes("leads");
+  const isIntegerMetric = title.toLowerCase().includes("active campaigns") || 
+      title.toLowerCase().includes("leads") || 
+      title.toLowerCase().includes("impressions") || 
+      title.toLowerCase().includes("clicks") || 
+      title.toLowerCase().includes("reach") || 
+      title.toLowerCase().includes("conversions");
   const numericValue = typeof value === "string"
     ? parseFloat(value.replace(/[^0-9.-]/g, ""))
     : value;

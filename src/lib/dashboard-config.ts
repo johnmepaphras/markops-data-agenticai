@@ -59,6 +59,11 @@ export const AVAILABLE_METRICS = [
   { id: "cost_per_click", name: "Cost Per Click", category: "Financial", icon: "mouse-pointer" },
   { id: "cpc", name: "CPC", category: "Financial", icon: "mouse-pointer" },
   { id: "active_campaigns", name: "Active Campaigns", category: "Campaigns", icon: "activity" },
+  { id: "total_impressions", name: "Impressions", category: "Performance", icon: "eye" },
+  { id: "total_clicks", name: "Clicks", category: "Performance", icon: "mouse-pointer-click" },
+  { id: "total_reach", name: "Reach", category: "Performance", icon: "megaphone" },
+  { id: "ctr", name: "CTR", category: "Performance", icon: "mouse-pointer" },
+  { id: "cpm", name: "CPM", category: "Financial", icon: "dollar-sign" },
 ];
 
 // Default widget configurations
