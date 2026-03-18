@@ -51,7 +51,7 @@ interface DashboardCustomizerProps {
   onOpenChange: (open: boolean) => void;
   currentView: DashboardView;
   onSaveView: (view: DashboardView) => void;
-  availableMetrics?: { id: string; name: string; category: string }[];
+  availableMetrics?: { id: string; name: string; category: string; icon?: string }[];
   onMetricToggle?: (metricId: string) => void;
   initialSelectedMetrics?: string[];
 }
@@ -65,7 +65,7 @@ export function DashboardCustomizer({
   onMetricToggle,
   initialSelectedMetrics,
 }: DashboardCustomizerProps) {
-  const [activeTab, setActiveTab] = useState("widgets");
+  const [activeTab, setActiveTab] = useState("metrics");
   const [widgets, setWidgets] = useState<DashboardWidget[]>(currentView.widgets);
   const [selectedMetrics, setSelectedMetrics] = useState<string[]>(
     widgets
@@ -195,23 +195,23 @@ export function DashboardCustomizer({
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="widgets" className="flex items-center gap-2">
-              <LayoutGrid className="w-4 h-4" />
+          <TabsList className="grid w-full grid-cols-1">
+            {/* <TabsTrigger value="widgets" className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4" />
               Widgets
-            </TabsTrigger>
+            </TabsTrigger> */}
             <TabsTrigger value="metrics" className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4" />
               Metrics
             </TabsTrigger>
-            <TabsTrigger value="data-sources" className="flex items-center gap-2">
+            {/* <TabsTrigger value="data-sources" className="flex items-center gap-2">
               <Database className="w-4 h-4" />
               Data Sources
-            </TabsTrigger>
+            </TabsTrigger> */}
           </TabsList>
 
           <ScrollArea className="h-[450px] mt-4">
-            <TabsContent value="widgets" className="space-y-4 mt-0">
+            {/* <TabsContent value="widgets" className="space-y-4 mt-0">
               <div className="space-y-2">
                 <Label htmlFor="view-name">View Name</Label>
                 <Input
@@ -239,16 +239,13 @@ export function DashboardCustomizer({
                         <GripVertical className="w-4 h-4 text-muted-foreground cursor-grab" />
                         <div>
                           <p className="font-medium text-sm">{widget.title}</p>
-                          {/* <p className="text-xs text-muted-foreground">
-                            {widget.description}
-                          </p> */}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <Switch
                           checked={widget.enabled}
                           onCheckedChange={(checked) =>
-                            handleToggleWidget(widget.id, checked)
+                          handleToggleWidget(widget.id, checked)
                           }
                         />
                       </div>
@@ -256,7 +253,7 @@ export function DashboardCustomizer({
                   ))}
                 </div>
               </div>
-            </TabsContent>
+            </TabsContent> */}
 
             <TabsContent value="metrics" className="space-y-4 mt-0">
               <p className="text-sm text-muted-foreground">
@@ -297,100 +294,9 @@ export function DashboardCustomizer({
               </div>
             </TabsContent>
 
-            <TabsContent value="data-sources" className="space-y-4 mt-0">
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">
-                  Connect and manage your data sources
-                </p>
-                <Button size="sm" variant="outline">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add Source
-                </Button>
-              </div>
-
-              <div className="space-y-3">
-                {dataSources.map((source) => (
-                  <Card key={source.id}>
-                    <CardHeader className="py-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-muted">
-                            {source.type === "looker-studio" ? (
-                              <BarChart3 className="w-5 h-5 text-primary" />
-                            ) : (
-                              <FileSpreadsheet className="w-5 h-5 text-alert-success" />
-                            )}
-                          </div>
-                          <div>
-                            <CardTitle className="text-sm flex items-center gap-2">
-                              {source.name}
-                              {getStatusIcon(source.connectionStatus)}
-                            </CardTitle>
-                            <p className="text-xs text-muted-foreground">
-                              {source.type === "looker-studio"
-                                ? "Looker Studio"
-                                : "Google Sheets"}{" "}
-                              • Syncs {source.syncFrequency}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleSyncDataSource(source.id)}
-                            disabled={isSyncing === source.id}
-                          >
-                            <RefreshCw
-                              className={cn(
-                                "w-4 h-4",
-                                isSyncing === source.id && "animate-spin"
-                              )}
-                            />
-                          </Button>
-                          <Button size="sm" variant="ghost">
-                            <Settings2 className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="py-2 border-t">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">
-                          Last synced:{" "}
-                          {source.lastSync
-                            ? new Date(source.lastSync).toLocaleString()
-                            : "Never"}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {source.mappedFields.length} fields mapped
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-
-              <Card className="border-dashed">
-                <CardContent className="py-8 text-center">
-                  <Link2 className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
-                  <p className="text-sm font-medium">Connect a new data source</p>
-                  <p className="text-xs text-muted-foreground mb-4">
-                    Pull data from Looker Studio or Google Sheets
-                  </p>
-                  <div className="flex items-center justify-center gap-2">
-                    <Button size="sm" variant="outline">
-                      <BarChart3 className="w-4 h-4 mr-2" />
-                      Looker Studio
-                    </Button>
-                    <Button size="sm" variant="outline">
-                      <FileSpreadsheet className="w-4 h-4 mr-2" />
-                      Google Sheets
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
+            {/* <TabsContent value="data-sources" className="space-y-4 mt-0">
+ ...
+            </TabsContent> */}
           </ScrollArea>
         </Tabs>
 

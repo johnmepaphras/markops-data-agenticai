@@ -6,13 +6,23 @@ import {
   AlertCircle,
   BarChart3,
   Activity,
+  Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { KPICard } from "@/components/dashboard/KPICard";
+import { ComparisonKPICard } from "@/components/dashboard/ComparisonKPICard";
+import { ComparisonBarChart } from "@/components/dashboard/ComparisonBarChart";
 import { DateRangePicker, DateRangeValue } from "@/components/ui/date-range-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import {
   ResponsiveContainer,
@@ -25,8 +35,6 @@ import {
   CartesianGrid,
   Tooltip,
   Label,
-  LineChart,
-  Line,
 } from "recharts";
 import { formatUSDate } from "@/lib/format-utils";
 
@@ -215,8 +223,8 @@ export default function CampaignDetailsPerformance() {
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [comparisonMode, setComparisonMode] = useState<string>("none");
 
-  // Date range state — driven by URL params
   const [dateRange, setDateRange] = useState<DateRangeValue>({
     from: start ? new Date(start) : new Date(),
     to: end ? new Date(end) : new Date(),
@@ -227,15 +235,9 @@ export default function CampaignDetailsPerformance() {
     try {
       setLoading(true);
       setData(null);
-      const res = await DashboardService.getCampaignDetails(campaignId, sDate, eDate);
+      const res = await DashboardService.getCampaignDetails(campaignId, sDate, eDate, comparisonMode);
       if (res.data) {
-        const campaignPlatform = res.data.source_type;
-        const currentFilter = platform === "all" ? null : platform;
-        if (currentFilter && campaignPlatform !== currentFilter) {
-          setData(null);
-        } else {
-          setData(res.data);
-        }
+        setData(res.data);
       }
     } catch (err) {
       console.error("details error", err);
@@ -249,7 +251,7 @@ export default function CampaignDetailsPerformance() {
     if (campaignId && start && end) {
       loadCampaignDetails(start, end);
     }
-  }, [campaignId, start, end, platform]);
+  }, [campaignId, start, end, comparisonMode]);
 
   const handleDateRangeChange = (range: DateRangeValue) => {
     setDateRange(range);
@@ -267,10 +269,8 @@ export default function CampaignDetailsPerformance() {
     return name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
   };
 
-
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* ── HEADER ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-4">
           <Button variant="outline" size="icon" onClick={() => navigate("/campaigns")} className="shrink-0">
@@ -294,45 +294,27 @@ export default function CampaignDetailsPerformance() {
           </div>
         </div>
 
-        {/* Right side controls */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Platform filter pills */}
-          {/* {(["all", "facebook_ads", "google_analytics", "linkedin"] as const).map(p => (
-            <Button
-              key={p}
-              size="sm"
-              variant={platform === p ? "default" : "outline"}
-              className={platform === p
-                ? p === "all" ? "bg-[#2d9a94] hover:bg-[#2d9a94]/90"
-                  : p === "facebook_ads" ? "bg-[#00bcd4] hover:bg-[#00bcd4]/90"
-                    : p === "google_analytics" ? "bg-[#4caf50] hover:bg-[#4caf50]/90"
-                      : "bg-[#2196f3] hover:bg-[#2196f3]/90"
-                : ""}
-              onClick={() => {
-                if (p === "all") {
-                  searchParams.delete("source_type");
-                } else {
-                  searchParams.set("source_type", p);
-                }
-                setSearchParams(searchParams);
-              }}
-            >
-              {p === "all" ? "All" : p === "facebook_ads" ? "Meta" : p === "google_analytics" ? "Google" : "LinkedIn"}
-            </Button>
-          ))} */}
+          <DateRangePicker 
+            value={dateRange} 
+            onChange={(range, comp) => {
+              handleDateRangeChange(range);
+              if (comp) setComparisonMode(comp);
+            }} 
+            align="right"
+            comparison={comparisonMode}
+          />
+          
+          <div className="h-9 w-px bg-border mx-2 hidden sm:block" />
+          
+          {/* Redundant comparison box removed as it is now integrated into DateRangePicker */}
 
-          {/* Google Ads-style date picker */}
-          <DateRangePicker value={dateRange} onChange={handleDateRangeChange} align="right" />
-
-          <Button disabled={loading || !hasData} size="sm">Export</Button>
+          <Button disabled={loading || !hasData} size="sm">Export Report</Button>
         </div>
       </div>
 
-      {/* ── CONTENT ── */}
       {loading ? (
-        /* Per-section skeleton (not full page spinner) */
         <div className="space-y-6 animate-fade-in">
-          {/* KPI skeleton row */}
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="border rounded-xl p-4 space-y-3 bg-card">
@@ -342,7 +324,6 @@ export default function CampaignDetailsPerformance() {
               </div>
             ))}
           </div>
-          {/* Chart skeleton row */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {[300, 300].map((h, i) => (
               <div key={i} className="border rounded-xl p-6 bg-card space-y-4">
@@ -362,50 +343,155 @@ export default function CampaignDetailsPerformance() {
             We couldn't find performance data for this campaign in the selected date range
             ({start} → {end}).
           </p>
-          <div className="flex gap-3 mt-6">
-            <Button variant="outline" onClick={() => handleDateRangeChange({ from: new Date(Date.now() - 30 * 86400000), to: new Date(), label: "Last 30 days" })}>
-              Try Last 30 Days
-            </Button>
-          </div>
+          <Button className="mt-6" variant="outline" onClick={() => handleDateRangeChange({ from: new Date(Date.now() - 30 * 86400000), to: new Date(), label: "Last 30 days" })}>
+            Try Last 30 Days
+          </Button>
         </div>
       ) : (
         <>
-          {/* KPI Cards */}
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-            {Object.entries(metrics).map(([key, val]: [string, any]) => {
-              const isMonetary = key.includes("spend") || key.includes("cost") || key === "cpc" || key === "cac" || key === "cpm" || key === "budget" || key === "aoe" || key === "aov";
-              const isPercent = key.includes("rate") || key === "ctr" || key.includes("conversion_rate");
-              const currencySymbol = data?.currency_symbol || data?.currency === "USD" ? "$" : "₹";
+          <div className="space-y-8">
+            {(() => {
+              const platformType = data?.source_type || "google_analytics";
+              const currencySymbol = (data?.currency === "USD" ? "$" : "₹");
+              
+              const categories = [
+                {
+                  title: "Spend & Delivery Metrics",
+                  metrics: platformType === "google_analytics" 
+                    ? ["total_spend", "daily_avg_spend", "total_impressions"]
+                    : ["total_spend", "daily_avg_spend", "total_impressions", "total_reach", "frequency"]
+                },
+                {
+                  title: "Engagement Metrics",
+                  metrics: platformType === "google_analytics"
+                    ? ["total_clicks", "ctr", "cpc"]
+                    : ["total_clicks", "ctr", "cpm", "cpc"]
+                },
+                {
+                  title: "Conversion Metrics",
+                  metrics: platformType === "google_analytics"
+                    ? ["conversions", "cost_per_conversion", "conversion_rate"]
+                    : ["total_leads", "cpl", "conversion_rate"]
+                }
+              ];
 
-              // Handle integer format for active campaigns
-              const decimals = key.includes("active_campaigns") ? 0 : 2;
+              const getMetricValue = (key: string) => {
+                const backendKeyMap: Record<string, string> = {
+                  "conversions": "total_leads",
+                  "cost_per_conversion": "cpl",
+                  "daily_avg_spend": "daily_avg_spend",
+                };
+                const bKey = backendKeyMap[key] || key;
+                return metrics[bKey] || 0;
+              };
 
-              return (
-                <KPICard
-                  key={key}
-                  title={formatMetricName(key)}
-                  value={val}
-                  prefix={isMonetary ? currencySymbol : ""}
-                  suffix={isPercent ? "%" : key === "roas" ? "x" : ""}
-                  badge={key === "active_campaigns" ? { text: "In Progress", variant: "default" } : undefined}
-                />
-              );
-            })}
+              const getLabel = (key: string) => {
+                if (platformType === "google_analytics") {
+                   if (key === "conversions") return "Total Conversions";
+                   if (key === "cost_per_conversion") return "Cost Per Conversion";
+                   if (key === "total_leads") return "Total Conversions";
+                }
+                return formatMetricName(key);
+              };
+
+              return categories.map((cat, idx) => (
+                <div key={idx} className="space-y-4">
+                  <h2 className="text-lg font-bold flex items-center gap-2">
+                    <div className="w-1 h-6 bg-primary rounded-full" />
+                    {cat.title}
+                  </h2>
+                  <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {cat.metrics.map(mKey => {
+                      const val = getMetricValue(mKey);
+                      const isMonetary = mKey.includes("spend") || mKey.includes("cost") || mKey === "cpc" || mKey === "cpl" || mKey === "cpm" || mKey === "cost_per_conversion";
+                      const isPercent = mKey.includes("rate") || mKey === "ctr" || mKey === "conversion_rate";
+                      
+                      return (
+                        <KPICard
+                          key={mKey}
+                          title={getLabel(mKey)}
+                          value={val}
+                          prefix={isMonetary ? currencySymbol : ""}
+                          suffix={isPercent ? "%" : ""}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              ));
+            })()}
           </div>
 
-          {/* Charts */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {Object.entries(
-              (data.graphs || []).reduce((acc: any, graph: any) => {
-                const name = graph.metric_name || graph.metric;
-                if (!acc[name]) acc[name] = [];
-                acc[name].push(graph);
-                return acc;
-              }, {})
-            ).map(([mName, graphs], idx) => (
-              <GroupedGraphRenderer key={mName} metricName={mName} graphs={graphs as any[]} index={idx} />
-            ))}
-          </div>
+
+          {/* Comparison Metrics Section */}
+          {comparisonMode !== "none" && data?.comparison_metrics && (
+            <div className="space-y-4 pt-8 border-t">
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <div className="w-1 h-6 bg-primary rounded-full" />
+                Performance Comparison ({comparisonMode})
+              </h2>
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                {Object.entries(data.comparison_metrics).map(([key, cData]: [string, any]) => {
+                  const isMonetary = key === "spend" || key === "cpl";
+                  const isPercent = key === "ctr";
+                  const currencySymbol = (data?.currency === "USD" ? "$" : "₹");
+
+                  const normalizedKey = key === "leads" ? "total_leads" : 
+                                      key === "spend" ? "total_spend" : 
+                                      key === "impressions" ? "total_impressions" :
+                                      key === "clicks" ? "total_clicks" :
+                                      key;
+
+                  return (
+                    <ComparisonKPICard
+                      key={key}
+                      title={key === "leads" ? (data?.source_type === "google_analytics" ? "Conversions" : "Leads") : formatMetricName(normalizedKey)}
+                      currentValue={cData.current}
+                      previousValue={cData.previous}
+                      change={cData.change}
+                      prefix={isMonetary ? currencySymbol : ""}
+                      suffix={isPercent ? "%" : ""}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Graphs Section - Commented out legacy viz as per user request */}
+          {comparisonMode !== "none" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8 animate-slide-up">
+              {(data.comparison_graphs || []).map((cGraph: any, idx: number) => {
+                const isMonetary = cGraph.metric_name === "spend" || cGraph.metric_name === "cpl";
+                const isPercent = cGraph.metric_name === "ctr";
+                const currencySymbol = (data?.currency === "USD" ? "$" : "₹");
+                
+                return (
+                  <ComparisonBarChart
+                    key={idx}
+                    title={`${cGraph.metric_name === "leads" ? (data?.source_type === "google_analytics" ? "Conversions" : "Leads") : formatMetricName(cGraph.metric_name)} Comparison`}
+                    metric={formatMetricName(cGraph.metric_name)}
+                    current={cGraph.graph_data.current}
+                    previous={cGraph.graph_data.previous}
+                    prefix={isMonetary ? currencySymbol : ""}
+                    suffix={isPercent ? "%" : ""}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          {/* 
+          {comparisonMode === "none" ? (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+              {Object.entries(...)}
+            </div>
+          ) : (
+             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8 animate-slide-up">
+               {... Comparison Graphs ...}
+             </div>
+          )}
+          */}
         </>
       )}
     </div>

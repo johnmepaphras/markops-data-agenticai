@@ -58,6 +58,10 @@ export default function CampaignPerformance() {
   const [startDate, setStartDate] = useState(searchParams.get("start_date") || format(subDays(new Date(), 30), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(searchParams.get("end_date") || format(new Date(), "yyyy-MM-dd"));
 
+  const [selectedProfileId, setSelectedProfileId] = useState<string>("");
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [sourceType, setSourceType] = useState<string>("");
+
   const [dateRangeValue, setDateRangeValue] = useState<DateRangeValue>({
     from: new Date(startDate),
     to: new Date(endDate),
@@ -112,10 +116,18 @@ export default function CampaignPerformance() {
     try {
       const res = await DashboardService.getCampaignFilters();
       setFilters(res.data || []);
+      
+      // Also load profiles for the dropdown
+      const profileRes = await DashboardService.getProfiles();
+      setProfiles(profileRes.data || []);
     } catch {
       console.log("filters api failed");
     }
   };
+
+  useEffect(() => {
+    loadFilters();
+  }, []);
 
 
   const loadCampaigns = async (sDate?: string, eDate?: string) => {
@@ -219,36 +231,65 @@ export default function CampaignPerformance() {
             <p className="text-muted-foreground">Real-time overview across all platforms</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <Select
+              value={selectedProfileId}
+              onValueChange={(val) => {
+                setSelectedProfileId(val);
+                setPlatform("all");
+                setSourceType("");
+              }}
+            >
+              <SelectTrigger className="w-[200px] h-9">
+                <SelectValue placeholder="Select Client" />
+              </SelectTrigger>
+              <SelectContent>
+                {profiles.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* 
             <Button
               variant={platform === "all" ? "default" : "outline"}
-              className={platform === "all" ? "bg-[#2d9a94] hover:bg-[#2d9a94]/90" : ""}
-              onClick={() => setPlatform("all")}
+              className={platform === "all" && selectedProfileId ? "bg-[#2d9a94] hover:bg-[#2d9a94]/90" : ""}
+              onClick={() => {
+                setPlatform("all");
+                setSourceType("all");
+              }}
+              disabled={!selectedProfileId}
             >
               All Platforms
-            </Button>
-            <Button
-              variant={platform === "meta" ? "default" : "outline"}
-              className={platform === "meta" ? "bg-[#00bcd4] hover:bg-[#00bcd4]/90" : ""}
-              onClick={() => setPlatform("meta")}
-            >
-              <span className="w-2 h-2 rounded-full bg-white mr-2" />
-              Meta
-            </Button>
-            <Button
-              variant={platform === "google" ? "default" : "outline"}
-              onClick={() => setPlatform("google")}
-            >
-              <span className="w-2 h-2 rounded-full bg-[#4caf50] mr-2" />
-              Google
-            </Button>
-            <Button
-              variant={platform === "linkedin" ? "default" : "outline"}
-              onClick={() => setPlatform("linkedin")}
-            >
-              <span className="w-2 h-2 rounded-full bg-[#2196f3] mr-2" />
-              LinkedIn
-            </Button>
+            </Button> 
+            */}
+              <Button
+                variant={platform === "meta" ? "default" : "outline"}
+                className={platform === "meta" && selectedProfileId ? "bg-[#00bcd4] hover:bg-[#00bcd4]/90" : ""}
+                onClick={() => {
+                  setPlatform("meta");
+                  setSourceType("facebook_ads");
+                }}
+                disabled={!selectedProfileId}
+              >
+                <span className="w-2 h-2 rounded-full bg-white mr-2" />
+                Meta
+              </Button>
+              <Button
+                variant={platform === "google" ? "default" : "outline"}
+                onClick={() => {
+                  setPlatform("google");
+                  setSourceType("google_analytics");
+                }}
+                disabled={!selectedProfileId}
+              >
+                <span className="w-2 h-2 rounded-full bg-[#4caf50] mr-2" />
+                Google
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -294,6 +335,8 @@ export default function CampaignPerformance() {
                   setEndDate(e);
                   // loadCampaigns is already reactive to startDate/endDate in useEffect
                 }}
+                disabled={!sourceType}
+                showComparison={false}
               />
             </div>
           </div>

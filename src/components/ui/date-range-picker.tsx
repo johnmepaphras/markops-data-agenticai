@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { format, subDays, subMonths, startOfWeek, endOfWeek, startOfMonth, endOfMonth, addDays } from "date-fns";
+import { format, subDays, subMonths, startOfWeek, endOfWeek, startOfMonth, endOfMonth, addDays, startOfYear, endOfYear, subYears } from "date-fns";
 import { Calendar as CalendarIcon, ChevronRight, X } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -30,17 +30,29 @@ const PRESETS: Preset[] = [
     { id: "thismonth", label: "This month", getRange: () => ({ from: startOfMonth(new Date()), to: new Date(), label: "This month" }) },
     { id: "last30", label: "Last 30 days", getRange: () => ({ from: subDays(new Date(), 30), to: new Date(), label: "Last 30 days" }) },
     { id: "lastmonth", label: "Last month", getRange: () => { const start = startOfMonth(subMonths(new Date(), 1)); return { from: start, to: endOfMonth(start), label: "Last month" }; } },
+    { id: "thisyear", label: "This year", getRange: () => ({ from: startOfYear(new Date()), to: new Date(), label: "This year" }) },
+    { id: "lastyear", label: "Last year", getRange: () => { const start = startOfYear(subYears(new Date(), 1)); return { from: start, to: endOfYear(start), label: "Last year" }; } },
     { id: "alltime", label: "All time", getRange: () => ({ from: new Date("2020-01-01"), to: new Date(), label: "All time" }) },
+    
+    // Comparison Presets
+    { id: "today_vs_yesterday", label: "Today v/s Yesterday", getRange: () => { const d = new Date(); return { from: d, to: d, label: "Today v/s Yesterday" }; } },
+    { id: "last7_vs_prev7", label: "Last 7 days v/s previous 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: new Date(), label: "Last 7 days v/s Previous 7 days" }) },
+    { id: "last14_vs_prev14", label: "Last 14 days v/s previous 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: new Date(), label: "Last 14 days v/s Previous 14 days" }) },
+    { id: "lastmonth_vs_thismonth", label: "Last month v/s this month", getRange: () => { const start = startOfMonth(subMonths(new Date(), 1)); return { from: start, to: endOfMonth(start), label: "Last month v/s This month" }; } },
+    { id: "lastyear_vs_thisyear", label: "Last year v/s this year", getRange: () => { const start = startOfYear(subYears(new Date(), 1)); return { from: start, to: endOfYear(start), label: "Last year v/s This year" }; } },
 ];
 
 interface DateRangePickerProps {
     value: DateRangeValue;
-    onChange: (range: DateRangeValue) => void;
+    onChange: (range: DateRangeValue, comparison?: string) => void;
     className?: string;
     align?: "left" | "right";
+    disabled?: boolean;
+    comparison?: string;
+    showComparison?: boolean;
 }
 
-export function DateRangePicker({ value, onChange, className, align = "left" }: DateRangePickerProps) {
+export function DateRangePicker({ value, onChange, className, align = "left", disabled, comparison, showComparison = true }: DateRangePickerProps) {
     const [open, setOpen] = useState(false);
     const [activePreset, setActivePreset] = useState<string>("custom");
     const [tempRange, setTempRange] = useState<{ from: Date | undefined; to: Date | undefined }>({
@@ -76,7 +88,15 @@ export function DateRangePicker({ value, onChange, className, align = "left" }: 
         if (from && to) {
             const currentPresetId = presetId || activePreset;
             const preset = PRESETS.find(p => p.id === currentPresetId);
-            onChange({ from, to, label: preset?.id !== "custom" ? preset?.label : undefined });
+            
+            let comparisonMode = "none";
+            if (currentPresetId === "today_vs_yesterday") comparisonMode = "today";
+            else if (currentPresetId === "last7_vs_prev7") comparisonMode = "7days";
+            else if (currentPresetId === "last14_vs_prev14") comparisonMode = "14days";
+            else if (currentPresetId === "lastmonth_vs_thismonth") comparisonMode = "month";
+            else if (currentPresetId === "lastyear_vs_thisyear") comparisonMode = "year";
+
+            onChange({ from, to, label: preset?.id !== "custom" ? preset?.label : undefined }, comparisonMode);
             setOpen(false);
         }
     };
@@ -97,8 +117,12 @@ export function DateRangePicker({ value, onChange, className, align = "left" }: 
         <div ref={containerRef} className={cn("relative", className)}>
             {/* Trigger button */}
             <button
-                onClick={() => setOpen(o => !o)}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg border bg-card hover:bg-accent text-sm font-medium transition-colors"
+                onClick={() => !disabled && setOpen(o => !o)}
+                disabled={disabled}
+                className={cn(
+                    "flex items-center gap-2 px-3 py-2 rounded-lg border bg-card hover:bg-accent text-sm font-medium transition-colors",
+                    disabled && "opacity-50 cursor-not-allowed bg-muted"
+                )}
             >
                 <CalendarIcon className="w-4 h-4 text-muted-foreground" />
                 <span>{triggerLabel}</span>
@@ -117,21 +141,30 @@ export function DateRangePicker({ value, onChange, className, align = "left" }: 
                                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Date range presets</span>
                             </div>
                             <div className="flex-1 overflow-y-auto py-1 custom-scrollbar">
-                                {PRESETS.map(p => (
-                                    <button
-                                        key={p.id}
-                                        onClick={() => handlePresetClick(p)}
-                                        className={cn(
-                                            "flex items-center justify-between w-full px-4 py-2 text-sm text-left transition-colors",
-                                            activePreset === p.id
-                                                ? "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 font-bold"
-                                                : "hover:bg-muted text-foreground"
-                                        )}
-                                    >
-                                        {p.label}
-                                        {p.hasArrow && <ChevronRight className="w-3.5 h-3.5 opacity-50" />}
-                                    </button>
-                                ))}
+                                {PRESETS.filter(p => showComparison || !p.id.includes("_vs_")).map((p, idx) => {
+                                    const isComparison = p.id.includes("_vs_");
+                                    return (
+                                        <button
+                                            key={p.id}
+                                            onClick={() => handlePresetClick(p)}
+                                            className={cn(
+                                                "flex items-center justify-between w-full px-4 py-2 text-sm text-left transition-colors relative",
+                                                activePreset === p.id
+                                                    ? "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 font-bold"
+                                                    : "hover:bg-muted text-foreground",
+                                                isComparison && "mt-1 border-t pt-3"
+                                            )}
+                                        >
+                                            <div className="flex flex-col">
+                                                {isComparison && idx === PRESETS.findIndex(item => item.id.includes("_vs_")) && (
+                                                    <span className="text-[10px] font-bold text-blue-600 mb-1">COMPARISON</span>
+                                                )}
+                                                <span>{p.label}</span>
+                                            </div>
+                                            {p.hasArrow && <ChevronRight className="w-3.5 h-3.5 opacity-50" />}
+                                        </button>
+                                    );
+                                })}
                             </div>
 
                             {/* N days up to today */}
