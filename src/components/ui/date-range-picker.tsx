@@ -24,11 +24,11 @@ const PRESETS: Preset[] = [
     { id: "today", label: "Today", getRange: () => { const d = new Date(); return { from: d, to: d, label: "Today" }; } },
     { id: "yesterday", label: "Yesterday", getRange: () => { const d = subDays(new Date(), 1); return { from: d, to: d, label: "Yesterday" }; } },
     { id: "thisweek", label: "This week (Sun – Today)", hasArrow: true, getRange: () => ({ from: startOfWeek(new Date()), to: new Date(), label: "This week" }) },
-    { id: "last7", label: "Last 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: new Date(), label: "Last 7 days" }) },
+    { id: "last7", label: "Last 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: subDays(new Date(), 1), label: "Last 7 days" }) },
     { id: "lastweek", label: "Last week (Sun – Sat)", hasArrow: true, getRange: () => { const now = new Date(); const start = startOfWeek(subDays(now, 7)); return { from: start, to: endOfWeek(start), label: "Last week" }; } },
-    { id: "last14", label: "Last 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: new Date(), label: "Last 14 days" }) },
+    { id: "last14", label: "Last 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: subDays(new Date(), 1), label: "Last 14 days" }) },
     { id: "thismonth", label: "This month", getRange: () => ({ from: startOfMonth(new Date()), to: new Date(), label: "This month" }) },
-    { id: "last30", label: "Last 30 days", getRange: () => ({ from: subDays(new Date(), 30), to: new Date(), label: "Last 30 days" }) },
+    { id: "last30", label: "Last 30 days", getRange: () => ({ from: subDays(new Date(), 30), to: subDays(new Date(), 1), label: "Last 30 days" }) },
     { id: "lastmonth", label: "Last month", getRange: () => { const start = startOfMonth(subMonths(new Date(), 1)); return { from: start, to: endOfMonth(start), label: "Last month" }; } },
     { id: "thisyear", label: "This year", getRange: () => ({ from: startOfYear(new Date()), to: new Date(), label: "This year" }) },
     { id: "lastyear", label: "Last year", getRange: () => { const start = startOfYear(subYears(new Date(), 1)); return { from: start, to: endOfYear(start), label: "Last year" }; } },
@@ -36,8 +36,8 @@ const PRESETS: Preset[] = [
     
     // Comparison Presets
     { id: "today_vs_yesterday", label: "Today v/s Yesterday", getRange: () => { const d = new Date(); return { from: d, to: d, label: "Today v/s Yesterday" }; } },
-    { id: "last7_vs_prev7", label: "Last 7 days v/s previous 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: new Date(), label: "Last 7 days v/s Previous 7 days" }) },
-    { id: "last14_vs_prev14", label: "Last 14 days v/s previous 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: new Date(), label: "Last 14 days v/s Previous 14 days" }) },
+    { id: "last7_vs_prev7", label: "Last 7 days v/s previous 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: subDays(new Date(), 1), label: "Last 7 days v/s Previous 7 days" }) },
+    { id: "last14_vs_prev14", label: "Last 14 days v/s previous 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: subDays(new Date(), 1), label: "Last 14 days v/s Previous 14 days" }) },
     { id: "lastmonth_vs_thismonth", label: "Last month v/s this month", getRange: () => { const start = startOfMonth(subMonths(new Date(), 1)); return { from: start, to: endOfMonth(start), label: "Last month v/s This month" }; } },
     { id: "lastyear_vs_thisyear", label: "Last year v/s this year", getRange: () => { const start = startOfYear(subYears(new Date(), 1)); return { from: start, to: endOfYear(start), label: "Last year v/s This year" }; } },
 ];
