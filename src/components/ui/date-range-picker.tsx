@@ -35,11 +35,11 @@ const PRESETS: Preset[] = [
     { id: "alltime", label: "All time", getRange: () => ({ from: new Date("2020-01-01"), to: new Date(), label: "All time" }) },
     
     // Comparison Presets
-    { id: "today_vs_yesterday", label: "Today v/s Yesterday", getRange: () => { const d = new Date(); return { from: d, to: d, label: "Today v/s Yesterday" }; } },
-    { id: "last7_vs_prev7", label: "Last 7 days v/s previous 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: subDays(new Date(), 1), label: "Last 7 days v/s Previous 7 days" }) },
-    { id: "last14_vs_prev14", label: "Last 14 days v/s previous 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: subDays(new Date(), 1), label: "Last 14 days v/s Previous 14 days" }) },
-    { id: "lastmonth_vs_thismonth", label: "Last month v/s this month", getRange: () => { const start = startOfMonth(subMonths(new Date(), 1)); return { from: start, to: endOfMonth(start), label: "Last month v/s This month" }; } },
-    { id: "lastyear_vs_thisyear", label: "Last year v/s this year", getRange: () => { const start = startOfYear(subYears(new Date(), 1)); return { from: start, to: endOfYear(start), label: "Last year v/s This year" }; } },
+    { id: "today_vs_yesterday", label: "Today v/s Yesterday", getRange: () => ({ from: new Date(), to: new Date(), label: "Today v/s Yesterday" }) },
+    { id: "last7_vs_prev7", label: "Last 7 days v/s Previous 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: subDays(new Date(), 1), label: "Last 7 days v/s Previous 7 days" }) },
+    { id: "last14_vs_prev14", label: "Last 14 days v/s Previous 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: subDays(new Date(), 1), label: "Last 14 days v/s Previous 14 days" }) },
+    { id: "thismonth_vs_lastmonth", label: "This month v/s Last month", getRange: () => ({ from: startOfMonth(new Date()), to: new Date(), label: "This month v/s Last month" }) },
+    { id: "thisyear_vs_lastyear", label: "This year v/s Last year", getRange: () => ({ from: startOfYear(new Date()), to: new Date(), label: "This year v/s Last year" }) },
 ];
 
 interface DateRangePickerProps {
@@ -93,8 +93,8 @@ export function DateRangePicker({ value, onChange, className, align = "left", di
             if (currentPresetId === "today_vs_yesterday") comparisonMode = "today";
             else if (currentPresetId === "last7_vs_prev7") comparisonMode = "7days";
             else if (currentPresetId === "last14_vs_prev14") comparisonMode = "14days";
-            else if (currentPresetId === "lastmonth_vs_thismonth") comparisonMode = "month";
-            else if (currentPresetId === "lastyear_vs_thisyear") comparisonMode = "year";
+            else if (currentPresetId === "thismonth_vs_lastmonth") comparisonMode = "month";
+            else if (currentPresetId === "thisyear_vs_lastyear") comparisonMode = "year";
 
             onChange({ from, to, label: preset?.id !== "custom" ? preset?.label : undefined }, comparisonMode);
             setOpen(false);

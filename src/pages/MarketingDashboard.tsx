@@ -110,7 +110,7 @@ const formatMetricName = (id: string, platform: string = "google_analytics") => 
   if (id === "total_clicks" || id === "clicks") return "Clicks";
   if (id === "total_reach" || id === "reach") return "Reach";
   
-  const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov"];
+  const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov", "cpl"];
   if (shortMetrics.includes(id.toLowerCase())) return id.toUpperCase();
   return id.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
 };
@@ -300,22 +300,22 @@ export default function MarketingDashboard() {
   const [customizerOpen, setCustomizerOpen] = useState(false);
   const [currentView, setCurrentView] = useState<DashboardView>(mockDashboardViews[0]);
   const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
-  const [startDate, setStartDate] = useState(format(startOfMonth(new Date()), "yyyy-MM-dd"));
-  const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [startDate, setStartDate] = useState(format(subDays(new Date(), 7), "yyyy-MM-dd"));
+  const [endDate, setEndDate] = useState(format(subDays(new Date(), 1), "yyyy-MM-dd"));
   const [sourceType, setSourceType] = useState("");
   const [comparisonMode, setComparisonMode] = useState<string>("none");
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [chartData, setChartData] = useState<any[]>([]);
   const [selectedMetricIds, setSelectedMetricIds] = useState<string[]>([
-    "total_spend", "total_leads", "cost_per_click", "active_campaigns"
+    "total_spend", "total_leads", "total_impressions", "total_clicks", "cost_per_click", "cpl"
   ]);
   const [profiles, setProfiles] = useState<any[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string>("");
   const [hasSearched, setHasSearched] = useState(false);
 
   const [dateRangeValue, setDateRangeValue] = useState<DateRangeValue>({
-    from: startOfMonth(new Date()),
-    to: new Date(),
+    from: subDays(new Date(), 7),
+    to: subDays(new Date(), 1),
   });
 
   const navigate = useNavigate();
@@ -470,9 +470,9 @@ export default function MarketingDashboard() {
       // If no metrics are selected, set defaults
       if (selectedMetricIds.length === 0) {
         if (sourceType === "google_analytics") {
-          setSelectedMetricIds(["total_spend", "total_leads", "total_impressions", "total_clicks", "cost_per_click", "active_campaigns", "ctr", "cpm"]);
+          setSelectedMetricIds(["total_spend", "total_leads", "total_impressions", "total_clicks", "cost_per_click", "active_campaigns", "ctr", "cpm", "cpl"]);
         } else if (sourceType === "facebook_ads") {
-          setSelectedMetricIds(["total_spend", "total_leads", "total_impressions", "total_reach", "total_clicks", "cpc", "active_campaigns", "ctr", "cpm"]);
+          setSelectedMetricIds(["total_spend", "total_leads", "total_impressions", "total_reach", "total_clicks", "cpc", "active_campaigns", "ctr", "cpm", "cpl"]);
         }
       }
     }
@@ -491,7 +491,7 @@ export default function MarketingDashboard() {
       const name = metricId;
 
       const title = formatMetricName(name, sourceType);
-      const isMonetary = name.includes("spend") || name.includes("cost") || name.includes("budget") || name === "cost_per_click" || name === "cpc" || name === "cac" || name === "aoe" || name === "aov";
+      const isMonetary = name.includes("spend") || name.includes("cost") || name.includes("budget") || name === "cost_per_click" || name === "cpc" || name === "cac" || name === "aoe" || name === "aov" || name === "cpl";
       const isPercent = name.includes("rate") || name === "ctr";
 
       // Find sparkline data for this metric if available in graphs
@@ -547,9 +547,9 @@ export default function MarketingDashboard() {
                 setSourceType(val);
                 // Set initial metrics to show all performance cards
                 if (val === "google_analytics") {
-                  setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cost_per_click", "total_impressions", "total_clicks", "ctr", "cpm"]);
+                  setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cost_per_click", "total_impressions", "total_clicks", "ctr", "cpm", "cpl"]);
                 } else if (val === "facebook_ads") {
-                  setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cpc", "total_impressions", "total_reach", "total_clicks", "ctr", "cpm"]);
+                  setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cpc", "total_impressions", "total_reach", "total_clicks", "ctr", "cpm", "cpl"]);
                 }
               }}
               disabled={!selectedProfileId}
@@ -786,6 +786,7 @@ export default function MarketingDashboard() {
                 { id: "total_impressions", name: "Impressions", category: "Performance", icon: "eye" },
                 { id: "total_clicks", name: "Clicks", category: "Performance", icon: "mouse-pointer-click" },
                 { id: "cost_per_click", name: "Cost Per Click", category: "Performance", icon: "mouse-pointer" },
+                { id: "cpl", name: "Cost Per Conversion", category: "Performance", icon: "target" },
                 { id: "active_campaigns", name: "Active Campaigns", category: "Performance", icon: "activity" },
                 { id: "ctr", name: "CTR", category: "Performance", icon: "mouse-pointer" },
                 { id: "cpm", name: "CPM", category: "Performance", icon: "dollar-sign" },
@@ -794,6 +795,7 @@ export default function MarketingDashboard() {
                 { id: "total_spend", name: "Total Spend", category: "Performance", icon: "dollar-sign" },
                 { id: "total_leads", name: "Total Leads", category: "Performance", icon: "users" },
                 { id: "cpc", name: "CPC", category: "Performance", icon: "mouse-pointer" },
+                { id: "cpl", name: "Cost Per Lead", category: "Performance", icon: "target" },
                 { id: "total_impressions", name: "Impressions", category: "Performance", icon: "eye" },
                 { id: "total_reach", name: "Reach", category: "Performance", icon: "megaphone" },
                 { id: "total_clicks", name: "Clicks", category: "Performance", icon: "mouse-pointer-click" },

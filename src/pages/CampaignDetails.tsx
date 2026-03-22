@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { ComparisonKPICard } from "@/components/dashboard/ComparisonKPICard";
 import { ComparisonBarChart } from "@/components/dashboard/ComparisonBarChart";
@@ -43,10 +43,10 @@ const SingleGraphRenderer: React.FC<{ graph: any; index: string | number }> = ({
   const metricName = graph.metric_name || graph.metric;
 
   const isRate = metricName.toLowerCase().includes("rate") || metricName.toLowerCase() === "ctr";
-  const isMoney = ['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost'].some(k => metricName.toLowerCase().includes(k));
+  const isMoney = ['spend', 'cpc', 'cpm', 'cac', 'aov', 'cost', 'cpl'].some(k => metricName.toLowerCase().includes(k));
 
   const formatMetricName = (name: string) => {
-    const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov"];
+    const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov", "cpl"];
     if (shortMetrics.includes(name.toLowerCase())) return name.toUpperCase();
     return name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
   };
@@ -189,7 +189,7 @@ const GroupedGraphRenderer: React.FC<{ metricName: string; graphs: any[]; index:
   if (!graphs || graphs.length === 0) return null;
 
   const formatMetricName = (name: string) => {
-    const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov"];
+    const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov", "cpl"];
     if (shortMetrics.includes(name.toLowerCase())) return name.toUpperCase();
     return name.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
   };
@@ -226,8 +226,8 @@ export default function CampaignDetailsPerformance() {
   const [comparisonMode, setComparisonMode] = useState<string>("none");
 
   const [dateRange, setDateRange] = useState<DateRangeValue>({
-    from: start ? new Date(start) : new Date(),
-    to: end ? new Date(end) : new Date(),
+    from: start ? new Date(start) : subDays(new Date(), 7),
+    to: end ? new Date(end) : subDays(new Date(), 1),
   });
 
   const loadCampaignDetails = async (sDate: string, eDate: string) => {

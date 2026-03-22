@@ -119,10 +119,12 @@ export function AccessProfileForm({ open, onOpenChange, onSuccess, profileId }: 
 
             const credentials: AccessProfileCredentials = {
                 is_facebook_active: isFbActive,
+                is_facebook_verified: isFbActive,
                 FACEBOOK_APP_ID: fbAppId,
                 FACEBOOK_APP_SECRET: fbAppSecret,
                 FACEBOOK_ACCESS_TOKEN: fbAccessToken,
                 is_google_active: isGoogleActive,
+                is_google_verified: isGoogleActive,
                 GOOGLE_ADS_CLIENT_ID: googleClientId,
                 GOOGLE_ADS_CLIENT_SECRET: googleClientSecret,
                 GOOGLE_ADS_DEVELOPER_TOKEN: googleDevToken,

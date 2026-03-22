@@ -29,13 +29,12 @@ export const DashboardService = {
     end_date: string,
     comparison?: string
   ) {
-    const params: any = {};
-    if (comparison && comparison !== "none") params.comparison = comparison;
+    const params: any = {
+      start_date,
+      end_date
+    };
     
-    return api.get(
-      `/analytics/campaign/${campaign_id}/${start_date}/${end_date}`,
-      { params }
-    );
+    return api.get(`/analytics/campaign/${campaign_id}`, { params });
   },
 
   getProfiles() {
@@ -50,9 +49,8 @@ export const DashboardService = {
     comparison?: string;
   }) {
     const cleanedParams: any = { ...params };
-    if (cleanedParams.comparison === "none") {
-      delete cleanedParams.comparison;
-    }
+    delete cleanedParams.comparison; 
+
     return api.get("/analytics/dashboard-profile", { params: cleanedParams });
   },
 

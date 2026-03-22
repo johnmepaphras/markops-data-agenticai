@@ -56,7 +56,7 @@ export default function CampaignPerformance() {
   const [sortOrder, setSortOrder] = useState(searchParams.get("order") || "desc");
 
   const [startDate, setStartDate] = useState(searchParams.get("start_date") || format(subDays(new Date(), 30), "yyyy-MM-dd"));
-  const [endDate, setEndDate] = useState(searchParams.get("end_date") || format(new Date(), "yyyy-MM-dd"));
+  const [endDate, setEndDate] = useState(searchParams.get("end_date") || format(subDays(new Date(), 1), "yyyy-MM-dd"));
 
   const [selectedProfileId, setSelectedProfileId] = useState<string>("");
   const [profiles, setProfiles] = useState<any[]>([]);
