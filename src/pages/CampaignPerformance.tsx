@@ -16,7 +16,7 @@ import { ErrorBanner } from "@/components/ui/error-states";
 import { DashboardService } from "@/services/dashboard.service";
 import { useAuth } from "@/lib/auth-context";
 import { Input } from "@/components/ui/input";
-import { Search, Calendar } from "lucide-react";
+import { Search, Calendar, BarChart3 } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -55,7 +55,7 @@ export default function CampaignPerformance() {
   const [sortBy, setSortBy] = useState(searchParams.get("sort_by") || "spend");
   const [sortOrder, setSortOrder] = useState(searchParams.get("order") || "desc");
 
-  const [startDate, setStartDate] = useState(searchParams.get("start_date") || format(subDays(new Date(), 30), "yyyy-MM-dd"));
+  const [startDate, setStartDate] = useState(searchParams.get("start_date") || format(subDays(new Date(), 7), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(searchParams.get("end_date") || format(subDays(new Date(), 1), "yyyy-MM-dd"));
 
   const [selectedProfileId, setSelectedProfileId] = useState<string>("");
@@ -66,6 +66,7 @@ export default function CampaignPerformance() {
     from: new Date(startDate),
     to: new Date(endDate),
   });
+  const [hasDateSelected, setHasDateSelected] = useState(searchParams.get("start_date") ? true : false);
 
 
   const { toast } = useToast();
@@ -119,7 +120,10 @@ export default function CampaignPerformance() {
       
       // Also load profiles for the dropdown
       const profileRes = await DashboardService.getProfiles();
-      setProfiles(profileRes.data || []);
+      const filteredProfiles = profileRes.data.filter((p: any) =>
+        p.credentials?.is_google_active || p.credentials?.is_facebook_active
+      );
+      setProfiles(filteredProfiles || []);
     } catch {
       console.log("filters api failed");
     }
@@ -137,6 +141,7 @@ export default function CampaignPerformance() {
       const params: any = {
         sort_by: sortBy,
         order: sortOrder,
+        profile_id: selectedProfileId,
       };
 
       if (sDate && eDate) {
@@ -150,7 +155,17 @@ export default function CampaignPerformance() {
       }
 
       const res = await DashboardService.getCampaigns(params);
-      const uniqueCampaigns = (res.data || []).reduce((acc: any[], current: any) => {
+      
+      // Filter out duplicates by name
+      const campaignList = res.data || [];
+      const seenNames = new Set();
+      const uniqueByName = campaignList.filter((c: any) => {
+        if (seenNames.has(c.campaign_name)) return false;
+        seenNames.add(c.campaign_name);
+        return true;
+      });
+
+      const uniqueCampaigns = uniqueByName.reduce((acc: any[], current: any) => {
         const uniqueKey = `${current.campaign_id}-${current.filters?.start_date}-${current.filters?.end_date}`;
         const x = acc.find(item => `${item.campaign_id}-${item.filters?.start_date}-${item.filters?.end_date}` === uniqueKey);
         if (!x) {
@@ -178,8 +193,10 @@ export default function CampaignPerformance() {
   // }, [startDate, endDate]);
 
   useEffect(() => {
-    if (user) {
+    if (user && selectedProfileId && hasDateSelected) {
       loadCampaigns(startDate, endDate);
+    } else {
+      setCampaigns([]);
     }
 
     // Update URL search params
@@ -238,6 +255,7 @@ export default function CampaignPerformance() {
                 setSelectedProfileId(val);
                 setPlatform("all");
                 setSourceType("");
+                if (val && sourceType) setHasDateSelected(true);
               }}
             >
               <SelectTrigger className="w-[200px] h-9">
@@ -252,44 +270,34 @@ export default function CampaignPerformance() {
               </SelectContent>
             </Select>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* 
-            <Button
-              variant={platform === "all" ? "default" : "outline"}
-              className={platform === "all" && selectedProfileId ? "bg-[#2d9a94] hover:bg-[#2d9a94]/90" : ""}
-              onClick={() => {
-                setPlatform("all");
-                setSourceType("all");
+            <Select
+              value={sourceType}
+              onValueChange={(val) => {
+                setPlatform(val === "facebook_ads" ? "meta" : val === "google_analytics" ? "google" : "all");
+                setSourceType(val);
+                if (selectedProfileId && val) setHasDateSelected(true);
               }}
               disabled={!selectedProfileId}
             >
-              All Platforms
-            </Button> 
-            */}
-              <Button
-                variant={platform === "meta" ? "default" : "outline"}
-                className={platform === "meta" && selectedProfileId ? "bg-[#00bcd4] hover:bg-[#00bcd4]/90" : ""}
-                onClick={() => {
-                  setPlatform("meta");
-                  setSourceType("facebook_ads");
-                }}
-                disabled={!selectedProfileId}
-              >
-                <span className="w-2 h-2 rounded-full bg-white mr-2" />
-                Meta
-              </Button>
-              <Button
-                variant={platform === "google" ? "default" : "outline"}
-                onClick={() => {
-                  setPlatform("google");
-                  setSourceType("google_analytics");
-                }}
-                disabled={!selectedProfileId}
-              >
-                <span className="w-2 h-2 rounded-full bg-[#4caf50] mr-2" />
-                Google
-              </Button>
-            </div>
+              <SelectTrigger className="w-[180px] h-9">
+                <SelectValue placeholder="Select Platform" />
+              </SelectTrigger>
+              <SelectContent>
+                {selectedProfileId && profiles.find(p => p.id === selectedProfileId) ? (
+                  <>
+                    <SelectItem value="all">All Platforms</SelectItem>
+                    {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_google_active && (
+                      <SelectItem value="google_analytics">Google Ads</SelectItem>
+                    )}
+                    {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_facebook_active && (
+                      <SelectItem value="facebook_ads">Facebook Ads</SelectItem>
+                    )}
+                  </>
+                ) : (
+                  <SelectItem value="_no_platform" disabled>No platforms available</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -324,6 +332,8 @@ export default function CampaignPerformance() {
               </SelectContent>
             </Select> */}
             <div className="flex items-center gap-3 w-full sm:w-auto">
+            <div className="flex flex-col gap-1.5 min-w-[200px]">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1">Date Selection</span>
               <DateRangePicker
                 value={dateRangeValue}
                 align="right"
@@ -333,11 +343,13 @@ export default function CampaignPerformance() {
                   setDateRangeValue(range);
                   setStartDate(s);
                   setEndDate(e);
-                  // loadCampaigns is already reactive to startDate/endDate in useEffect
+                  setHasDateSelected(true);
+                  // loadCampaigns is already reactive to conditions in useEffect
                 }}
-                disabled={!sourceType}
+                disabled={!selectedProfileId}
                 showComparison={false}
               />
+            </div>
             </div>
           </div>
         </div>
@@ -391,16 +403,31 @@ export default function CampaignPerformance() {
         />
       )} */}
 
-      {/* Campaign Table — always visible, handles its own loading skeleton */}
-      <div className="animate-slide-up">
-        <CampaignTable
-          campaigns={filteredCampaigns}
-          isLoading={isLoading}
-          sortBy={sortBy}
-          sortOrder={sortOrder}
-          onSort={handleSort}
-        />
-      </div>
+      {/* Campaign List */}
+      {!hasDateSelected || !selectedProfileId ? (
+        <div className="flex flex-col items-center justify-center min-h-[400px] text-muted-foreground gap-4 animate-fade-in bg-card rounded-xl border border-dashed p-12 mt-6">
+          <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
+            <BarChart3 className="w-8 h-8 opacity-20" />
+          </div>
+          <div className="text-center">
+            <p className="text-xl font-bold text-foreground">No Data Available</p>
+            <p className="text-sm text-muted-foreground mt-2 max-w-xs mx-auto">
+              Please select a <span className="text-primary font-medium">client</span> and {" "}
+              <span className="text-primary font-medium">date range</span> to see your campaigns.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="animate-slide-up mt-6">
+          <CampaignTable
+            campaigns={filteredCampaigns}
+            isLoading={isLoading}
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            onSort={handleSort}
+          />
+        </div>
+      )}
     </div>
   );
 }

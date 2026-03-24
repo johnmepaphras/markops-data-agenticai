@@ -7,11 +7,12 @@ import {
   BarChart3,
   Activity,
   Clock,
+  Calendar as CalendarIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format, subDays } from "date-fns";
+import { format, subDays, subMonths, startOfMonth, endOfMonth, startOfYear, endOfYear, subYears } from "date-fns";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { ComparisonKPICard } from "@/components/dashboard/ComparisonKPICard";
 import { ComparisonBarChart } from "@/components/dashboard/ComparisonBarChart";
@@ -37,6 +38,54 @@ import {
   Label,
 } from "recharts";
 import { formatUSDate } from "@/lib/format-utils";
+
+const calculatePreviousPeriod = (startDate: string, endDate: string, mode: string) => {
+  const currentEnd = subDays(new Date(), 1);
+  let s = new Date(startDate);
+  let e = new Date(endDate);
+  let ps = subDays(s, 7);
+  let pe = subDays(e, 7);
+
+  const now = new Date();
+
+  if (mode === "today") {
+    s = now;
+    e = now;
+    ps = subDays(now, 1);
+    pe = subDays(now, 1);
+  } else if (mode === "7days") {
+    s = subDays(currentEnd, 6);
+    e = currentEnd;
+    ps = subDays(s, 7);
+    pe = subDays(e, 7);
+  } else if (mode === "14days") {
+    s = subDays(currentEnd, 13);
+    e = currentEnd;
+    ps = subDays(s, 14);
+    pe = subDays(e, 14);
+  } else if (mode === "month") {
+    s = subDays(currentEnd, 29);
+    e = currentEnd;
+    ps = subDays(s, 30);
+    pe = subDays(e, 30);
+  } else if (mode === "year") {
+    s = subDays(currentEnd, 364);
+    e = currentEnd;
+    ps = subDays(s, 365);
+    pe = subDays(e, 365);
+  } else {
+    const diff = e.getTime() - s.getTime();
+    ps = new Date(s.getTime() - diff - 86400000);
+    pe = new Date(s.getTime() - 86400000);
+  }
+
+  return {
+    start_date: format(s, "yyyy-MM-dd"),
+    end_date: format(e, "yyyy-MM-dd"),
+    previous_start_date: format(ps, "yyyy-MM-dd"),
+    previous_end_date: format(pe, "yyyy-MM-dd")
+  };
+};
 
 const SingleGraphRenderer: React.FC<{ graph: any; index: string | number }> = ({ graph, index }) => {
   const gData = graph.graph_data || graph;
@@ -222,6 +271,7 @@ export default function CampaignDetailsPerformance() {
   const platform = searchParams.get("source_type") || "all";
 
   const [data, setData] = useState<any>(null);
+  const [comparisonData, setComparisonData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [comparisonMode, setComparisonMode] = useState<string>("none");
 
@@ -230,28 +280,76 @@ export default function CampaignDetailsPerformance() {
     to: end ? new Date(end) : subDays(new Date(), 1),
   });
 
-  const loadCampaignDetails = async (sDate: string, eDate: string) => {
+  const loadBaseline = async (sDate: string, eDate: string) => {
     if (!campaignId) return;
     try {
       setLoading(true);
-      setData(null);
-      const res = await DashboardService.getCampaignDetails(campaignId, sDate, eDate, comparisonMode);
+      const res = await DashboardService.getCampaignDetails(campaignId, sDate, eDate);
       if (res.data) {
         setData(res.data);
       }
     } catch (err) {
-      console.error("details error", err);
+      console.error("Baseline details fetch error", err);
       setData(null);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (campaignId && start && end) {
-      loadCampaignDetails(start, end);
+  const loadComparison = async (sDate: string, eDate: string) => {
+    if (!campaignId || comparisonMode === "none") {
+      setComparisonData(null);
+      return;
     }
-  }, [campaignId, start, end, comparisonMode]);
+
+    try {
+      const calculated = calculatePreviousPeriod(sDate, eDate, comparisonMode);
+      const actualStart = calculated.start_date;
+      const actualEnd = calculated.end_date;
+      const prevStart = calculated.previous_start_date;
+      const prevEnd = calculated.previous_end_date;
+
+      const compRes = await DashboardService.getCampaignComparison(
+        campaignId,
+        actualStart,
+        actualEnd,
+        prevStart,
+        prevEnd
+      );
+      setComparisonData(compRes.data);
+    } catch (err) {
+      console.error("Comparison details fetch error", err);
+      setComparisonData(null);
+    }
+  };
+
+  useEffect(() => {
+    if (campaignId) {
+      const s = start || format(dateRange.from, "yyyy-MM-dd");
+      const e = end || format(dateRange.to, "yyyy-MM-dd");
+      loadBaseline(s, e);
+      
+      // Sync comparison if active
+      if (comparisonMode !== "none") {
+        loadComparison(s, e);
+      } else {
+        setComparisonData(null);
+      }
+
+      // If dates are missing in URL, sync them
+      if (!start || !end) {
+        navigate(`/campaigns/${campaignId}/${s}/${e}`, { replace: true });
+      }
+    }
+  }, [campaignId, start, end]);
+
+  useEffect(() => {
+    if (campaignId && start && end && comparisonMode !== "none") {
+      loadComparison(start, end);
+    } else if (comparisonMode === "none") {
+      setComparisonData(null);
+    }
+  }, [comparisonMode]);
 
   const handleDateRangeChange = (range: DateRangeValue) => {
     setDateRange(range);
@@ -295,15 +393,48 @@ export default function CampaignDetailsPerformance() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <DateRangePicker 
-            value={dateRange} 
-            onChange={(range, comp) => {
-              handleDateRangeChange(range);
-              if (comp) setComparisonMode(comp);
-            }} 
-            align="right"
-            comparison={comparisonMode}
-          />
+          <div className="flex flex-col sm:flex-row items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                <CalendarIcon className="w-3 h-3 text-primary" />
+                Main Date Selection
+              </span>
+              <DateRangePicker 
+                value={dateRange} 
+                onChange={(range) => {
+                  handleDateRangeChange(range);
+                }} 
+                align="right"
+                showComparison={false}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                <Activity className="w-3 h-3 text-blue-500" />
+                Comparison Selection
+              </span>
+              <Select
+                value={comparisonMode}
+                onValueChange={(val) => {
+                  setComparisonMode(val);
+                }}
+                disabled={loading}
+              >
+                <SelectTrigger className="w-[180px] h-9">
+                  <SelectValue placeholder="No Comparison" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Comparison</SelectItem>
+                  <SelectItem value="today">Today v/s Yesterday</SelectItem>
+                  <SelectItem value="7days">Last 7 Days v/s Previous 7 Days</SelectItem>
+                  <SelectItem value="14days">Last 14 Days v/s Previous 14 Days</SelectItem>
+                  <SelectItem value="month">This Month v/s Last Month</SelectItem>
+                  <SelectItem value="year">This Year v/s Last Year</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
           
           <div className="h-9 w-px bg-border mx-2 hidden sm:block" />
           
@@ -424,17 +555,17 @@ export default function CampaignDetailsPerformance() {
 
 
           {/* Comparison Metrics Section */}
-          {comparisonMode !== "none" && data?.comparison_metrics && (
+          {comparisonMode !== "none" && comparisonData?.comparison_metrics && (
             <div className="space-y-4 pt-8 border-t">
               <h2 className="text-lg font-bold flex items-center gap-2">
                 <div className="w-1 h-6 bg-primary rounded-full" />
                 Performance Comparison ({comparisonMode})
               </h2>
               <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                {Object.entries(data.comparison_metrics).map(([key, cData]: [string, any]) => {
+                {Object.entries(comparisonData.comparison_metrics).map(([key, cData]: [string, any]) => {
                   const isMonetary = key === "spend" || key === "cpl";
                   const isPercent = key === "ctr";
-                  const currencySymbol = (data?.currency === "USD" ? "$" : "₹");
+                  const currencySymbol = (comparisonData?.currency === "USD" ? "$" : "₹");
 
                   const normalizedKey = key === "leads" ? "total_leads" : 
                                       key === "spend" ? "total_spend" : 
@@ -445,7 +576,7 @@ export default function CampaignDetailsPerformance() {
                   return (
                     <ComparisonKPICard
                       key={key}
-                      title={key === "leads" ? (data?.source_type === "google_analytics" ? "Conversions" : "Leads") : formatMetricName(normalizedKey)}
+                      title={key === "leads" ? (comparisonData?.source_type === "google_analytics" ? "Conversions" : "Leads") : formatMetricName(normalizedKey)}
                       currentValue={cData.current}
                       previousValue={cData.previous}
                       change={cData.change}
@@ -458,18 +589,18 @@ export default function CampaignDetailsPerformance() {
             </div>
           )}
 
-          {/* Graphs Section - Commented out legacy viz as per user request */}
-          {comparisonMode !== "none" && (
+          {/* Graphs Section - Specialized comparison comparison view */}
+          {comparisonMode !== "none" && comparisonData?.comparison_graphs && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8 animate-slide-up">
-              {(data.comparison_graphs || []).map((cGraph: any, idx: number) => {
+              {(comparisonData.comparison_graphs || []).map((cGraph: any, idx: number) => {
                 const isMonetary = cGraph.metric_name === "spend" || cGraph.metric_name === "cpl";
                 const isPercent = cGraph.metric_name === "ctr";
-                const currencySymbol = (data?.currency === "USD" ? "$" : "₹");
+                const currencySymbol = (comparisonData?.currency === "USD" ? "$" : "₹");
                 
                 return (
                   <ComparisonBarChart
                     key={idx}
-                    title={`${cGraph.metric_name === "leads" ? (data?.source_type === "google_analytics" ? "Conversions" : "Leads") : formatMetricName(cGraph.metric_name)} Comparison`}
+                    title={`${cGraph.metric_name === "leads" ? (comparisonData?.source_type === "google_analytics" ? "Conversions" : "Leads") : formatMetricName(cGraph.metric_name)} Comparison`}
                     metric={formatMetricName(cGraph.metric_name)}
                     current={cGraph.graph_data.current}
                     previous={cGraph.graph_data.previous}

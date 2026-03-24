@@ -50,9 +50,10 @@ interface DateRangePickerProps {
     disabled?: boolean;
     comparison?: string;
     showComparison?: boolean;
+    onlyComparison?: boolean;
 }
 
-export function DateRangePicker({ value, onChange, className, align = "left", disabled, comparison, showComparison = true }: DateRangePickerProps) {
+export function DateRangePicker({ value, onChange, className, align = "left", disabled, comparison, showComparison = true, onlyComparison = false }: DateRangePickerProps) {
     const [open, setOpen] = useState(false);
     const [activePreset, setActivePreset] = useState<string>("custom");
     const [tempRange, setTempRange] = useState<{ from: Date | undefined; to: Date | undefined }>({
@@ -141,7 +142,11 @@ export function DateRangePicker({ value, onChange, className, align = "left", di
                                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Date range presets</span>
                             </div>
                             <div className="flex-1 overflow-y-auto py-1 custom-scrollbar">
-                                {PRESETS.filter(p => showComparison || !p.id.includes("_vs_")).map((p, idx) => {
+                                {PRESETS.filter(p => {
+                                    if (onlyComparison) return p.id.includes("_vs_");
+                                    if (!showComparison) return !p.id.includes("_vs_");
+                                    return true;
+                                }).map((p, idx, filtered) => {
                                     const isComparison = p.id.includes("_vs_");
                                     return (
                                         <button
@@ -152,11 +157,11 @@ export function DateRangePicker({ value, onChange, className, align = "left", di
                                                 activePreset === p.id
                                                     ? "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 font-bold"
                                                     : "hover:bg-muted text-foreground",
-                                                isComparison && "mt-1 border-t pt-3"
+                                                isComparison && !onlyComparison && "mt-1 border-t pt-3"
                                             )}
                                         >
                                             <div className="flex flex-col">
-                                                {isComparison && idx === PRESETS.findIndex(item => item.id.includes("_vs_")) && (
+                                                {isComparison && !onlyComparison && idx === filtered.findIndex(item => item.id.includes("_vs_")) && (
                                                     <span className="text-[10px] font-bold text-blue-600 mb-1">COMPARISON</span>
                                                 )}
                                                 <span>{p.label}</span>
@@ -167,15 +172,17 @@ export function DateRangePicker({ value, onChange, className, align = "left", di
                                 })}
                             </div>
 
-                            {/* N days up to today */}
-                            <div className="mt-auto border-t px-3 py-2 flex items-center gap-2 bg-muted/20">
-                                <Input
-                                    value={nDays}
-                                    onChange={e => setNDays(e.target.value)}
-                                    className="h-6 w-12 text-[10px] text-center bg-background p-0"
-                                />
-                                <span className="text-[10px] text-muted-foreground leading-tight">days up to today</span>
-                            </div>
+                            {/* N days up to today - Hide if onlyComparison */}
+                            {!onlyComparison && (
+                                <div className="mt-auto border-t px-3 py-2 flex items-center gap-2 bg-muted/20">
+                                    <Input
+                                        value={nDays}
+                                        onChange={e => setNDays(e.target.value)}
+                                        className="h-6 w-12 text-[10px] text-center bg-background p-0"
+                                    />
+                                    <span className="text-[10px] text-muted-foreground leading-tight">days up to today</span>
+                                </div>
+                            )}
                         </div>
 
                         {/* Right: Date inputs + Calendar */}

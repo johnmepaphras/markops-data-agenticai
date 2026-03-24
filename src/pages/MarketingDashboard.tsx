@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { format, subDays } from "date-fns";
+import { format, subDays, subMonths, startOfMonth, endOfMonth, startOfYear, endOfYear, subYears } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
   CheckCircle,
   BarChart3,
   Megaphone,
+  Calendar,
 } from "lucide-react";
 import {
   Select,
@@ -59,7 +60,6 @@ import { DashboardService } from "@/services/dashboard.service";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { formatUSDate } from "@/lib/format-utils";
 import { DateRangePicker, DateRangeValue } from "@/components/ui/date-range-picker";
-import { startOfMonth } from "date-fns";
 import { ComparisonKPICard } from "@/components/dashboard/ComparisonKPICard";
 import { ComparisonBarChart } from "@/components/dashboard/ComparisonBarChart";
 
@@ -103,16 +103,69 @@ const recentActivity = [
 const formatMetricName = (id: string, platform: string = "google_analytics") => {
   if (platform === "google_analytics" && id === "total_leads") return "Conversions";
   if (platform === "facebook_ads" && id === "cpl") return "Cost per Lead";
-  
+
   if (id === "total_spend") return "Total Spend";
   if (id === "total_leads") return "Total Leads";
   if (id === "total_impressions" || id === "impressions") return "Impressions";
   if (id === "total_clicks" || id === "clicks") return "Clicks";
   if (id === "total_reach" || id === "reach") return "Reach";
-  
+
   const shortMetrics = ["ctr", "cpc", "cpa", "roas", "cpm", "cac", "cplr", "aoe", "aov", "cpl"];
   if (shortMetrics.includes(id.toLowerCase())) return id.toUpperCase();
   return id.split("_").map((s: string) => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
+};
+
+const calculatePreviousPeriod = (startDate: string, endDate: string, mode: string) => {
+  const currentEnd = subDays(new Date(), 1); // Standard: up to yesterday
+
+  let s = new Date(startDate);
+  let e = new Date(endDate);
+  let ps = subDays(s, 7);
+  let pe = subDays(e, 7);
+
+  const now = new Date();
+
+  if (mode === "today") {
+    // Current: Today vs Previous: Yesterday
+    s = now;
+    e = now;
+    ps = subDays(now, 1);
+    pe = subDays(now, 1);
+  } else if (mode === "7days") {
+    s = subDays(currentEnd, 6); // Last 7 days ending yesterday
+    e = currentEnd;
+    ps = subDays(s, 7);
+    pe = subDays(e, 7);
+  } else if (mode === "14days") {
+    s = subDays(currentEnd, 13);
+    e = currentEnd;
+    ps = subDays(s, 14);
+    pe = subDays(e, 14);
+  } else if (mode === "month") {
+    s = startOfMonth(currentEnd);
+    e = currentEnd;
+    const lastMonth = subMonths(s, 1);
+    ps = startOfMonth(lastMonth);
+    pe = endOfMonth(lastMonth);
+  } else if (mode === "year") {
+    s = startOfYear(currentEnd);
+    e = currentEnd;
+    const lastYear = subYears(s, 1);
+    ps = startOfYear(lastYear);
+    pe = endOfYear(lastYear);
+  } else {
+    // Default: comparison shift by same duration
+    const diff = e.getTime() - s.getTime();
+    ps = new Date(s.getTime() - diff - 86400000);
+    pe = new Date(s.getTime() - 86400000);
+  }
+
+  return {
+    start_date: format(s, "yyyy-MM-dd"),
+    end_date: format(e, "yyyy-MM-dd"),
+    previous_start_date: format(ps, "yyyy-MM-dd"),
+    previous_end_date: format(pe, "yyyy-MM-dd")
+  };
 };
 
 function formatCurrency(value: number): string {
@@ -305,6 +358,7 @@ export default function MarketingDashboard() {
   const [sourceType, setSourceType] = useState("");
   const [comparisonMode, setComparisonMode] = useState<string>("none");
   const [dashboardData, setDashboardData] = useState<any>(null);
+  const [comparisonData, setComparisonData] = useState<any>(null);
   const [chartData, setChartData] = useState<any[]>([]);
   const [selectedMetricIds, setSelectedMetricIds] = useState<string[]>([
     "total_spend", "total_leads", "total_impressions", "total_clicks", "cost_per_click", "cpl"
@@ -333,7 +387,7 @@ export default function MarketingDashboard() {
   const fetchProfiles = async () => {
     try {
       const res = await DashboardService.getProfiles();
-      const filteredProfiles = res.data.filter((p: any) => 
+      const filteredProfiles = res.data.filter((p: any) =>
         p.credentials?.is_google_active || p.credentials?.is_facebook_active
       );
       setProfiles(filteredProfiles);
@@ -371,7 +425,7 @@ export default function MarketingDashboard() {
         : [...prev, metricId]
     );
     // User requested to call dashboard api on each select/unselect case
-    if (hasSearched) loadDashboard();
+    if (hasSearched) loadBaseline();
   };
 
   const handleLoadView = (viewId: string) => {
@@ -419,27 +473,71 @@ export default function MarketingDashboard() {
 
   const [allGraphs, setAllGraphs] = useState<any[]>([]);
 
-  const loadDashboard = async (sDate?: string, eDate?: string, sType?: string, pId?: string) => {
+  const loadBaseline = async (sDate?: string, eDate?: string, sType?: string, pId?: string) => {
     try {
-      if (!selectedProfileId && !pId) return;
-      
+      const targetProfileId = pId || selectedProfileId;
+      const targetSourceType = sType || sourceType;
+      if (!targetProfileId) return;
+
       setIsLoading(true);
       setHasSearched(true);
 
       const params: any = {
-        source_type: sType || sourceType,
-        profile_id: pId || selectedProfileId,
+        source_type: targetSourceType,
+        profile_id: targetProfileId,
         start_date: sDate || startDate,
         end_date: eDate || endDate,
-        comparison: comparisonMode,
       };
 
       const res = await DashboardService.getDashboardByProfile(params);
+      setDashboardData(res.data);
+      setAllGraphs(res.data.graphs || []);
+    } catch (err) {
+      console.error("Baseline fetch failed", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-      const data = res.data;
-      setDashboardData(data);
+  const loadComparison = async (sDate?: string, eDate?: string, sType?: string, pId?: string) => {
+    if (comparisonMode === "none") {
+      setComparisonData(null);
+      return;
+    }
 
-      const lineGraph = data.graphs.find(
+    try {
+      const calculated = calculatePreviousPeriod(
+        sDate || startDate,
+        eDate || endDate,
+        comparisonMode
+      );
+      
+      const actualStart = calculated.start_date;
+      const actualEnd = calculated.end_date;
+      const prevStart = calculated.previous_start_date;
+      const prevEnd = calculated.previous_end_date;
+
+      // If the mode forced a specific baseline period (like "today" or "7days"), 
+      // we should use those for the API call to match the user's intent.
+      const compRes = await DashboardService.getDashboardComparison({
+        source_type: sType || sourceType,
+        profile_id: pId || selectedProfileId,
+        start_date: actualStart,
+        end_date: actualEnd,
+        previous_start_date: prevStart,
+        previous_end_date: prevEnd,
+      });
+      setComparisonData(compRes.data);
+    } catch (err) {
+      console.error("Comparison fetch failed", err);
+      setComparisonData(null);
+    }
+  };
+
+  // Effect to update chartData when dashboardData changes
+  useEffect(() => {
+    if (dashboardData?.graphs) {
+      const lineGraph = dashboardData.graphs.find(
         (g: any) => (g.graph_type === "line" || g.type === "line")
       );
 
@@ -455,18 +553,20 @@ export default function MarketingDashboard() {
           setChartData(formatted);
         }
       }
-
-      // Update all graphs
-      setAllGraphs(data.graphs || []);
-    } finally {
-      setIsLoading(false);
     }
-  };
+  }, [dashboardData]);
 
   useEffect(() => {
     if (selectedProfileId && sourceType) {
-      loadDashboard();
+      loadBaseline();
       
+      // Sync comparison if active
+      if (comparisonMode !== "none") {
+        loadComparison();
+      } else {
+        setComparisonData(null);
+      }
+
       // If no metrics are selected, set defaults
       if (selectedMetricIds.length === 0) {
         if (sourceType === "google_analytics") {
@@ -476,7 +576,15 @@ export default function MarketingDashboard() {
         }
       }
     }
-  }, [comparisonMode, sourceType, selectedProfileId]);
+  }, [sourceType, selectedProfileId]);
+
+  useEffect(() => {
+    if (selectedProfileId && sourceType && comparisonMode !== "none") {
+      loadComparison();
+    } else if (comparisonMode === "none") {
+      setComparisonData(null);
+    }
+  }, [comparisonMode, startDate, endDate]);
 
   // Map metrics from API
   const kpiCards = selectedMetricIds
@@ -568,32 +676,63 @@ export default function MarketingDashboard() {
                     )}
                   </>
                 ) : (
-                   <SelectItem value="_no_platform" disabled>No platforms available</SelectItem>
+                  <SelectItem value="_no_platform" disabled>No platforms available</SelectItem>
                 )}
               </SelectContent>
             </Select>
 
-            <DateRangePicker
-              value={dateRangeValue}
-              onChange={(range, comp) => {
-                setDateRangeValue(range);
-                setStartDate(format(range.from, "yyyy-MM-dd"));
-                setEndDate(format(range.to, "yyyy-MM-dd"));
-                if (comp) setComparisonMode(comp);
-                
-                // Automatically refresh dashboard when date or comparison changes
-                if (selectedProfileId && sourceType) {
-                  setTimeout(() => loadDashboard(
-                    format(range.from, "yyyy-MM-dd"),
-                    format(range.to, "yyyy-MM-dd"),
-                    sourceType,
-                    selectedProfileId
-                  ), 0);
-                }
-              }}
-              disabled={!sourceType}
-              comparison={comparisonMode}
-            />
+            <div className="flex flex-col sm:flex-row items-end gap-3 w-full sm:w-auto">
+              {/* Calendar 1: Metrics Selection */}
+              <div className="flex flex-col gap-1.5 w-full sm:w-auto">
+                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                  <Calendar className="w-3 h-3 text-primary" />
+                  Metrics Period (Normal Date)
+                </span>
+                <DateRangePicker
+                  value={dateRangeValue}
+                  onChange={(range) => {
+                    setDateRangeValue(range);
+                    const s = format(range.from, "yyyy-MM-dd");
+                    const e = format(range.to, "yyyy-MM-dd");
+                    setStartDate(s);
+                    setEndDate(e);
+                    
+                    if (selectedProfileId && sourceType) {
+                      loadBaseline(s, e, sourceType, selectedProfileId);
+                    }
+                  }}
+                  disabled={!sourceType}
+                  showComparison={false}
+                />
+              </div>
+
+              {/* Comparison Selection (Dropdown Only) */}
+              <div className="flex flex-col gap-1.5 w-full sm:w-auto">
+                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                  <Activity className="w-3 h-3 text-blue-500" />
+                  Comparison
+                </span>
+                <Select
+                  value={comparisonMode}
+                  onValueChange={(val) => {
+                    setComparisonMode(val);
+                  }}
+                  disabled={!sourceType}
+                >
+                  <SelectTrigger className="w-[180px] h-9">
+                    <SelectValue placeholder="No Comparison" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No Comparison</SelectItem>
+                    <SelectItem value="today">Today v/s Yesterday</SelectItem>
+                    <SelectItem value="7days">Last 7 Days v/s Previous 7 Days</SelectItem>
+                    <SelectItem value="14days">Last 14 Days v/s Previous 14 Days</SelectItem>
+                    <SelectItem value="month">This Month v/s Last Month</SelectItem>
+                    <SelectItem value="year">This Year v/s Last Year</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
 
             {/* Redundant Apply button and Comparison Select removed as they are now integrated into DateRangePicker */}
           </div>
@@ -677,9 +816,9 @@ export default function MarketingDashboard() {
           </div>
           <div className="text-center">
             <p className="text-xl font-bold text-foreground">No Data Available</p>
-            <p className="text-sm text-muted-foreground mt-2 max-w-xs mx-auto">
+            <p className="text-sm text-muted-foreground mt-2 max-w-xs mx-auto flex items-center justify-center flex-wrap gap-1">
               Please select a <span className="text-primary font-medium">client</span>, 
-              then choose a <span className="text-primary font-medium">platform</span> and 
+              then choose a <span className="text-primary font-medium">platform</span> and
               <span className="text-primary font-medium">date range</span> to see your performance metrics.
             </p>
           </div>
@@ -693,7 +832,7 @@ export default function MarketingDashboard() {
             </div>
 
             {/* Comparison Metrics Section */}
-            {comparisonMode !== "none" && dashboardData?.comparison_metrics && (
+            {comparisonMode !== "none" && comparisonData?.comparison_metrics && (
               <div className="space-y-4 pt-6 border-t animate-slide-up">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
@@ -702,45 +841,45 @@ export default function MarketingDashboard() {
                   </h3>
                 </div>
                 <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                  {Object.entries(dashboardData.comparison_metrics)
+                  {Object.entries(comparisonData.comparison_metrics)
                     .filter(([key]) => {
-                      const normalizedKey = key === "leads" ? "total_leads" : 
-                                          key === "spend" ? "total_spend" : 
-                                          key === "impressions" ? "total_impressions" :
-                                          key === "clicks" ? "total_clicks" :
-                                          key;
+                      const normalizedKey = key === "leads" ? "total_leads" :
+                        key === "spend" ? "total_spend" :
+                          key === "impressions" ? "total_impressions" :
+                            key === "clicks" ? "total_clicks" :
+                              key;
                       return selectedMetricIds.includes(normalizedKey);
                     })
                     .map(([key, cData]: [string, any]) => {
-                    const isMonetary = key === "spend" || key === "cpl";
-                    const isPercent = key === "ctr";
-                    const currencySymbol = dashboardData?.currency_symbol || (dashboardData?.currency === "USD" ? "$" : "₹");
+                      const isMonetary = key === "spend" || key === "cpl";
+                      const isPercent = key === "ctr";
+                      const currencySymbol = comparisonData?.currency_symbol || (comparisonData?.currency === "USD" ? "$" : "₹");
 
-                    return (
-                      <ComparisonKPICard
-                        key={key}
-                        title={key === "leads" ? (sourceType === "google_analytics" ? "Conversions" : "Leads") : formatMetricName(key)}
-                        currentValue={cData.current}
-                        previousValue={cData.previous}
-                        change={cData.change}
-                        prefix={isMonetary ? currencySymbol : ""}
-                        suffix={isPercent ? "%" : ""}
-                      />
-                    );
-                  })}
+                      return (
+                        <ComparisonKPICard
+                          key={key}
+                          title={key === "leads" ? (sourceType === "google_analytics" ? "Conversions" : "Leads") : formatMetricName(key)}
+                          currentValue={cData.current}
+                          previousValue={cData.previous}
+                          change={cData.change}
+                          prefix={isMonetary ? currencySymbol : ""}
+                          suffix={isPercent ? "%" : ""}
+                        />
+                      );
+                    })}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Charts Content - Commented out legacy viz as per user request */}
-          {comparisonMode !== "none" && (
+          {/* Charts Content - Comparison specialized view */}
+          {comparisonMode !== "none" && comparisonData?.comparison_graphs && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up">
-              {(dashboardData?.comparison_graphs || []).map((cGraph: any, idx: number) => {
+              {(comparisonData.comparison_graphs || []).map((cGraph: any, idx: number) => {
                 const isMonetary = cGraph.metric_name === "spend" || cGraph.metric_name === "cpl";
                 const isPercent = cGraph.metric_name === "ctr";
-                const currencySymbol = dashboardData?.currency_symbol || (dashboardData?.currency === "USD" ? "$" : "₹");
-                
+                const currencySymbol = comparisonData?.currency_symbol || (comparisonData?.currency === "USD" ? "$" : "₹");
+
                 return (
                   <ComparisonBarChart
                     key={idx}
@@ -781,28 +920,28 @@ export default function MarketingDashboard() {
         availableMetrics={
           sourceType === "google_analytics"
             ? [
-                { id: "total_spend", name: "Total Spend", category: "Performance", icon: "dollar-sign" },
-                { id: "total_leads", name: "Conversions", category: "Performance", icon: "check-circle" },
-                { id: "total_impressions", name: "Impressions", category: "Performance", icon: "eye" },
-                { id: "total_clicks", name: "Clicks", category: "Performance", icon: "mouse-pointer-click" },
-                { id: "cost_per_click", name: "Cost Per Click", category: "Performance", icon: "mouse-pointer" },
-                { id: "cpl", name: "Cost Per Conversion", category: "Performance", icon: "target" },
-                { id: "active_campaigns", name: "Active Campaigns", category: "Performance", icon: "activity" },
-                { id: "ctr", name: "CTR", category: "Performance", icon: "mouse-pointer" },
-                { id: "cpm", name: "CPM", category: "Performance", icon: "dollar-sign" },
-              ]
+              { id: "total_spend", name: "Total Spend", category: "Performance", icon: "dollar-sign" },
+              { id: "total_leads", name: "Conversions", category: "Performance", icon: "check-circle" },
+              { id: "total_impressions", name: "Impressions", category: "Performance", icon: "eye" },
+              { id: "total_clicks", name: "Clicks", category: "Performance", icon: "mouse-pointer-click" },
+              { id: "cost_per_click", name: "Cost Per Click", category: "Performance", icon: "mouse-pointer" },
+              { id: "cpl", name: "Cost Per Conversion", category: "Performance", icon: "target" },
+              { id: "active_campaigns", name: "Active Campaigns", category: "Performance", icon: "activity" },
+              { id: "ctr", name: "CTR", category: "Performance", icon: "mouse-pointer" },
+              { id: "cpm", name: "CPM", category: "Performance", icon: "dollar-sign" },
+            ]
             : [
-                { id: "total_spend", name: "Total Spend", category: "Performance", icon: "dollar-sign" },
-                { id: "total_leads", name: "Total Leads", category: "Performance", icon: "users" },
-                { id: "cpc", name: "CPC", category: "Performance", icon: "mouse-pointer" },
-                { id: "cpl", name: "Cost Per Lead", category: "Performance", icon: "target" },
-                { id: "total_impressions", name: "Impressions", category: "Performance", icon: "eye" },
-                { id: "total_reach", name: "Reach", category: "Performance", icon: "megaphone" },
-                { id: "total_clicks", name: "Clicks", category: "Performance", icon: "mouse-pointer-click" },
-                { id: "active_campaigns", name: "Active Campaigns", category: "Performance", icon: "activity" },
-                { id: "ctr", name: "CTR", category: "Performance", icon: "mouse-pointer" },
-                { id: "cpm", name: "CPM", category: "Performance", icon: "dollar-sign" },
-              ]
+              { id: "total_spend", name: "Total Spend", category: "Performance", icon: "dollar-sign" },
+              { id: "total_leads", name: "Total Leads", category: "Performance", icon: "users" },
+              { id: "cpc", name: "CPC", category: "Performance", icon: "mouse-pointer" },
+              { id: "cpl", name: "Cost Per Lead", category: "Performance", icon: "target" },
+              { id: "total_impressions", name: "Impressions", category: "Performance", icon: "eye" },
+              { id: "total_reach", name: "Reach", category: "Performance", icon: "megaphone" },
+              { id: "total_clicks", name: "Clicks", category: "Performance", icon: "mouse-pointer-click" },
+              { id: "active_campaigns", name: "Active Campaigns", category: "Performance", icon: "activity" },
+              { id: "ctr", name: "CTR", category: "Performance", icon: "mouse-pointer" },
+              { id: "cpm", name: "CPM", category: "Performance", icon: "dollar-sign" },
+            ]
         }
       />
     </div>

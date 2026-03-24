@@ -112,9 +112,15 @@ export function CampaignTable({
                       </td>
                       <td className="p-4 font-semibold truncate max-w-[250px] text-foreground/90">{c.campaign_name}</td>
                       <td className="p-4">
-                        <span className="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                          Active
-                        </span>
+                        {c.status === "ENABLED" ? (
+                          <span className="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                            Active
+                          </span>
+                        ) : (
+                          <span className="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                            Inactive
+                          </span>
+                        )}
                       </td>
                       <td className="p-4 text-right">
                         <Button
