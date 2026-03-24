@@ -35,11 +35,11 @@ const PRESETS: Preset[] = [
     { id: "alltime", label: "All time", getRange: () => ({ from: new Date("2020-01-01"), to: new Date(), label: "All time" }) },
     
     // Comparison Presets
-    { id: "today_vs_yesterday", label: "Today v/s Yesterday", getRange: () => { const d = new Date(); return { from: d, to: d, label: "Today v/s Yesterday" }; } },
-    { id: "last7_vs_prev7", label: "Last 7 days v/s previous 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: subDays(new Date(), 1), label: "Last 7 days v/s Previous 7 days" }) },
-    { id: "last14_vs_prev14", label: "Last 14 days v/s previous 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: subDays(new Date(), 1), label: "Last 14 days v/s Previous 14 days" }) },
-    { id: "lastmonth_vs_thismonth", label: "Last month v/s this month", getRange: () => { const start = startOfMonth(subMonths(new Date(), 1)); return { from: start, to: endOfMonth(start), label: "Last month v/s This month" }; } },
-    { id: "lastyear_vs_thisyear", label: "Last year v/s this year", getRange: () => { const start = startOfYear(subYears(new Date(), 1)); return { from: start, to: endOfYear(start), label: "Last year v/s This year" }; } },
+    { id: "today_vs_yesterday", label: "Today v/s Yesterday", getRange: () => ({ from: new Date(), to: new Date(), label: "Today v/s Yesterday" }) },
+    { id: "last7_vs_prev7", label: "Last 7 days v/s Previous 7 days", getRange: () => ({ from: subDays(new Date(), 7), to: subDays(new Date(), 1), label: "Last 7 days v/s Previous 7 days" }) },
+    { id: "last14_vs_prev14", label: "Last 14 days v/s Previous 14 days", getRange: () => ({ from: subDays(new Date(), 14), to: subDays(new Date(), 1), label: "Last 14 days v/s Previous 14 days" }) },
+    { id: "thismonth_vs_lastmonth", label: "This month v/s Last month", getRange: () => ({ from: startOfMonth(new Date()), to: new Date(), label: "This month v/s Last month" }) },
+    { id: "thisyear_vs_lastyear", label: "This year v/s Last year", getRange: () => ({ from: startOfYear(new Date()), to: new Date(), label: "This year v/s Last year" }) },
 ];
 
 interface DateRangePickerProps {
@@ -50,9 +50,10 @@ interface DateRangePickerProps {
     disabled?: boolean;
     comparison?: string;
     showComparison?: boolean;
+    onlyComparison?: boolean;
 }
 
-export function DateRangePicker({ value, onChange, className, align = "left", disabled, comparison, showComparison = true }: DateRangePickerProps) {
+export function DateRangePicker({ value, onChange, className, align = "left", disabled, comparison, showComparison = true, onlyComparison = false }: DateRangePickerProps) {
     const [open, setOpen] = useState(false);
     const [activePreset, setActivePreset] = useState<string>("custom");
     const [tempRange, setTempRange] = useState<{ from: Date | undefined; to: Date | undefined }>({
@@ -93,8 +94,8 @@ export function DateRangePicker({ value, onChange, className, align = "left", di
             if (currentPresetId === "today_vs_yesterday") comparisonMode = "today";
             else if (currentPresetId === "last7_vs_prev7") comparisonMode = "7days";
             else if (currentPresetId === "last14_vs_prev14") comparisonMode = "14days";
-            else if (currentPresetId === "lastmonth_vs_thismonth") comparisonMode = "month";
-            else if (currentPresetId === "lastyear_vs_thisyear") comparisonMode = "year";
+            else if (currentPresetId === "thismonth_vs_lastmonth") comparisonMode = "month";
+            else if (currentPresetId === "thisyear_vs_lastyear") comparisonMode = "year";
 
             onChange({ from, to, label: preset?.id !== "custom" ? preset?.label : undefined }, comparisonMode);
             setOpen(false);
@@ -141,7 +142,11 @@ export function DateRangePicker({ value, onChange, className, align = "left", di
                                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Date range presets</span>
                             </div>
                             <div className="flex-1 overflow-y-auto py-1 custom-scrollbar">
-                                {PRESETS.filter(p => showComparison || !p.id.includes("_vs_")).map((p, idx) => {
+                                {PRESETS.filter(p => {
+                                    if (onlyComparison) return p.id.includes("_vs_");
+                                    if (!showComparison) return !p.id.includes("_vs_");
+                                    return true;
+                                }).map((p, idx, filtered) => {
                                     const isComparison = p.id.includes("_vs_");
                                     return (
                                         <button
@@ -152,11 +157,11 @@ export function DateRangePicker({ value, onChange, className, align = "left", di
                                                 activePreset === p.id
                                                     ? "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 font-bold"
                                                     : "hover:bg-muted text-foreground",
-                                                isComparison && "mt-1 border-t pt-3"
+                                                isComparison && !onlyComparison && "mt-1 border-t pt-3"
                                             )}
                                         >
                                             <div className="flex flex-col">
-                                                {isComparison && idx === PRESETS.findIndex(item => item.id.includes("_vs_")) && (
+                                                {isComparison && !onlyComparison && idx === filtered.findIndex(item => item.id.includes("_vs_")) && (
                                                     <span className="text-[10px] font-bold text-blue-600 mb-1">COMPARISON</span>
                                                 )}
                                                 <span>{p.label}</span>
@@ -167,15 +172,17 @@ export function DateRangePicker({ value, onChange, className, align = "left", di
                                 })}
                             </div>
 
-                            {/* N days up to today */}
-                            <div className="mt-auto border-t px-3 py-2 flex items-center gap-2 bg-muted/20">
-                                <Input
-                                    value={nDays}
-                                    onChange={e => setNDays(e.target.value)}
-                                    className="h-6 w-12 text-[10px] text-center bg-background p-0"
-                                />
-                                <span className="text-[10px] text-muted-foreground leading-tight">days up to today</span>
-                            </div>
+                            {/* N days up to today - Hide if onlyComparison */}
+                            {!onlyComparison && (
+                                <div className="mt-auto border-t px-3 py-2 flex items-center gap-2 bg-muted/20">
+                                    <Input
+                                        value={nDays}
+                                        onChange={e => setNDays(e.target.value)}
+                                        className="h-6 w-12 text-[10px] text-center bg-background p-0"
+                                    />
+                                    <span className="text-[10px] text-muted-foreground leading-tight">days up to today</span>
+                                </div>
+                            )}
                         </div>
 
                         {/* Right: Date inputs + Calendar */}
