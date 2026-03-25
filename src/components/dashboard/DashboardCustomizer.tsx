@@ -41,7 +41,6 @@ import {
   DashboardView,
   DataSource,
   AVAILABLE_METRICS,
-  mockDashboardViews,
   mockDataSources,
 } from "@/lib/dashboard-config";
 import { cn } from "@/lib/utils";
@@ -302,7 +301,7 @@ export function DashboardCustomizer({
 
         <div className="flex items-center justify-between pt-4 border-t">
           <div className="flex items-center gap-2">
-            <Select defaultValue={currentView.id}>
+            {/* <Select defaultValue={currentView.id}>
               <SelectTrigger className="w-[200px]">
                 <SelectValue placeholder="Load saved view" />
               </SelectTrigger>
@@ -318,7 +317,7 @@ export function DashboardCustomizer({
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </Select> */}
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>

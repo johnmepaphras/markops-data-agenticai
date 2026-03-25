@@ -54,7 +54,7 @@ import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth-context";
 import { DashboardCustomizer } from "@/components/dashboard/DashboardCustomizer";
-import { mockDashboardViews, DashboardView, AVAILABLE_METRICS } from "@/lib/dashboard-config";
+import { DashboardView, AVAILABLE_METRICS, DEFAULT_WIDGETS } from "@/lib/dashboard-config";
 import { useClientAccess, CLIENT_VISIBLE_METRICS } from "@/lib/client-access-config";
 import { DashboardService } from "@/services/dashboard.service";
 import { KPICard } from "@/components/dashboard/KPICard";
@@ -351,8 +351,16 @@ export default function MarketingDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [dateRange, setDateRange] = useState("30days");
   const [customizerOpen, setCustomizerOpen] = useState(false);
-  const [currentView, setCurrentView] = useState<DashboardView>(mockDashboardViews[0]);
-  const [savedViews, setSavedViews] = useState<DashboardView[]>(mockDashboardViews);
+  const [currentView, setCurrentView] = useState<DashboardView>({
+    id: "default",
+    name: "Overview",
+    description: "Standard marketing dashboard",
+    widgets: DEFAULT_WIDGETS,
+    isDefault: true,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+  const [savedViews, setSavedViews] = useState<DashboardView[]>([]);
   const [startDate, setStartDate] = useState(format(subDays(new Date(), 7), "yyyy-MM-dd"));
   const [endDate, setEndDate] = useState(format(subDays(new Date(), 1), "yyyy-MM-dd"));
   const [sourceType, setSourceType] = useState("");
@@ -627,60 +635,68 @@ export default function MarketingDashboard() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div className="flex-1 w-full">
           <h1 className="text-2xl font-bold text-foreground">Marketing Overview</h1>
           <div className="flex flex-col gap-4 mt-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <Select
-                value={selectedProfileId}
-                onValueChange={(val) => {
-                  setSelectedProfileId(val);
-                  setSourceType(""); // Reset platform when profile changes
-                }}
-              >
-                <SelectTrigger className="w-[200px] h-9">
-                  <SelectValue placeholder="Select Client" />
-                </SelectTrigger>
-                <SelectContent>
-                  {profiles.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+              <div className="flex flex-wrap items-center gap-3">
+                <Select
+                  value={selectedProfileId}
+                  onValueChange={(val) => {
+                    setSelectedProfileId(val);
+                    setSourceType(""); // Reset platform when profile changes
+                  }}
+                >
+                  <SelectTrigger className="w-[200px] h-9">
+                    <SelectValue placeholder="Select Client" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {profiles.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-              <Select
-                value={sourceType}
-                onValueChange={(val) => {
-                  setSourceType(val);
-                  // Set initial metrics to show all performance cards
-                  if (val === "google_analytics") {
-                    setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cost_per_click", "total_impressions", "total_clicks", "ctr", "cpm", "cpl"]);
-                  } else if (val === "facebook_ads") {
-                    setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cpc", "total_impressions", "total_reach", "total_clicks", "ctr", "cpm", "cpl"]);
-                  }
-                }}
-                disabled={!selectedProfileId}
-              >
-                <SelectTrigger className="w-[180px] h-9">
-                  <SelectValue placeholder="Select Platform" />
-                </SelectTrigger>
-                <SelectContent>
-                  {selectedProfileId && profiles.find(p => p.id === selectedProfileId) ? (
-                    <>
-                      {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_google_active && (
-                        <SelectItem value="google_analytics">Google Ads</SelectItem>
-                      )}
-                      {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_facebook_active && (
-                        <SelectItem value="facebook_ads">Facebook Ads</SelectItem>
-                      )}
-                    </>
-                  ) : (
-                    <SelectItem value="_no_platform" disabled>No platforms available</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+                <Select
+                  value={sourceType}
+                  onValueChange={(val) => {
+                    setSourceType(val);
+                    if (val === "google_analytics") {
+                      setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cost_per_click", "total_impressions", "total_clicks", "ctr", "cpm", "cpl"]);
+                    } else if (val === "facebook_ads") {
+                      setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cpc", "total_impressions", "total_reach", "total_clicks", "ctr", "cpm", "cpl"]);
+                    }
+                  }}
+                  disabled={!selectedProfileId}
+                >
+                  <SelectTrigger className="w-[180px] h-9">
+                    <SelectValue placeholder="Select Platform" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectedProfileId && profiles.find(p => p.id === selectedProfileId) ? (
+                      <>
+                        {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_google_active && (
+                          <SelectItem value="google_analytics">Google Ads</SelectItem>
+                        )}
+                        {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_facebook_active && (
+                          <SelectItem value="facebook_ads">Facebook Ads</SelectItem>
+                        )}
+                      </>
+                    ) : (
+                      <SelectItem value="_no_platform" disabled>No platforms available</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {!isClient && (
+                <Button variant="outline" onClick={() => setCustomizerOpen(true)} className="h-9">
+                  <Settings2 className="w-4 h-4 mr-2" />
+                  Customize
+                </Button>
+              )}
             </div>
 
             <div className="flex flex-col gap-1.5 w-full sm:w-auto">
@@ -713,60 +729,10 @@ export default function MarketingDashboard() {
               : "Real-time performance analytics for your active campaigns."}
           </p>
         </div>
-        <div className="flex items-center gap-3 self-start sm:self-center">
-          {!isClient && (
-            <>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    <LayoutGrid className="w-4 h-4 mr-2" />
-                    {currentView.name}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {savedViews.map((view) => (
-                    <DropdownMenuItem
-                      key={view.id}
-                      onClick={() => handleLoadView(view.id)}
-                      className={cn(
-                        "cursor-pointer",
-                        currentView.id === view.id && "bg-accent"
-                      )}
-                    >
-                      {view.name}
-                      {/* {view.isDefault && (
-                        <Badge variant="secondary" className="ml-2 text-xs">
-                          Default
-                        </Badge>
-                      )} */}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button variant="outline" onClick={() => setCustomizerOpen(true)}>
-                <Settings2 className="w-4 h-4 mr-2" />
-                Customize
-              </Button>
-            </>
-          )}
-          {/* <Button>Export Report</Button> */}
-        </div>
       </div>
 
-      {/* Client Notice */}
-      {/* {isClient && (
-        <div className="flex items-center gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20">
-          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/20">
-            <Users className="w-5 h-5 text-primary" />
-          </div>
-          <div>
-            <p className="font-medium text-foreground">Client View</p>
-            <p className="text-sm text-muted-foreground">
-              You're viewing a summary dashboard. Contact your account manager for detailed analytics.
-            </p>
-          </div>
-        </div>
-      )} */}
+      {/* Client Notice - Hidden for now */}
+      {/* {isClient && ( ... )} */}
 
       {isLoading ? (
         <div className="space-y-6 animate-fade-in">
