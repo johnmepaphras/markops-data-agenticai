@@ -392,56 +392,24 @@ export default function CampaignDetailsPerformance() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-col sm:flex-row items-end gap-3">
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
-                <CalendarIcon className="w-3 h-3 text-primary" />
-                Main Date Selection
-              </span>
-              <DateRangePicker 
-                value={dateRange} 
-                onChange={(range) => {
-                  handleDateRangeChange(range);
-                }} 
-                align="right"
-                showComparison={false}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
-                <Activity className="w-3 h-3 text-blue-500" />
-                Comparison Selection
-              </span>
-              <Select
-                value={comparisonMode}
-                onValueChange={(val) => {
-                  setComparisonMode(val);
-                }}
-                disabled={loading}
-              >
-                <SelectTrigger className="w-[180px] h-9">
-                  <SelectValue placeholder="No Comparison" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">No Comparison</SelectItem>
-                  <SelectItem value="today">Today v/s Yesterday</SelectItem>
-                  <SelectItem value="7days">Last 7 Days v/s Previous 7 Days</SelectItem>
-                  <SelectItem value="14days">Last 14 Days v/s Previous 14 Days</SelectItem>
-                  <SelectItem value="month">This Month v/s Last Month</SelectItem>
-                  <SelectItem value="year">This Year v/s Last Year</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          
-          <div className="h-9 w-px bg-border mx-2 hidden sm:block" />
-          
-          {/* Redundant comparison box removed as it is now integrated into DateRangePicker */}
-
-          <Button disabled={loading || !hasData} size="sm">Export Report</Button>
+        <div className="flex items-center gap-3">
+          {/* <Button disabled={loading || !hasData} size="sm">Export Report</Button> */}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5 mt-2 w-full sm:w-auto">
+        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+          <CalendarIcon className="w-3 h-3 text-primary" />
+          Main Date Selection
+        </span>
+        <DateRangePicker 
+          value={dateRange} 
+          onChange={(range) => {
+            handleDateRangeChange(range);
+          }} 
+          align="left"
+          showComparison={false}
+        />
       </div>
 
       {loading ? (
@@ -551,6 +519,36 @@ export default function CampaignDetailsPerformance() {
                 </div>
               ));
             })()}
+
+            {/* Comparison Selection moved below cards */}
+            <div className="flex flex-col gap-1.5 p-4 bg-muted/40 rounded-xl border border-dashed w-full sm:w-[250px] animate-fade-in">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                <Activity className="w-3 h-3 text-blue-500" />
+                Select Comparison
+              </span>
+              <Select
+                value={comparisonMode}
+                onValueChange={(val) => {
+                  setComparisonMode(val);
+                }}
+                disabled={loading}
+              >
+                <SelectTrigger className="h-9 bg-background">
+                  <SelectValue placeholder="No Comparison" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Comparison</SelectItem>
+                  <SelectItem value="today">Today v/s Yesterday</SelectItem>
+                  <SelectItem value="7days">Last 7 Days v/s Previous 7 Days</SelectItem>
+                  <SelectItem value="14days">Last 14 Days v/s Previous 14 Days</SelectItem>
+                  <SelectItem value="month">This Month v/s Last Month</SelectItem>
+                  <SelectItem value="year">This Year v/s Last Year</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground mt-1 px-1">
+                Select a period to compare your performance data.
+              </p>
+            </div>
           </div>
 
 

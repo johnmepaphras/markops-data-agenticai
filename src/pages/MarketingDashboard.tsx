@@ -629,120 +629,91 @@ export default function MarketingDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Marketing Overview</h1>
-          <div className="flex flex-wrap items-center gap-3 mt-2">
-            <Select
-              value={selectedProfileId}
-              onValueChange={(val) => {
-                setSelectedProfileId(val);
-                setSourceType(""); // Reset platform when profile changes
-              }}
-            >
-              <SelectTrigger className="w-[200px] h-9">
-                <SelectValue placeholder="Select Client" />
-              </SelectTrigger>
-              <SelectContent>
-                {profiles.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="flex flex-col gap-4 mt-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Select
+                value={selectedProfileId}
+                onValueChange={(val) => {
+                  setSelectedProfileId(val);
+                  setSourceType(""); // Reset platform when profile changes
+                }}
+              >
+                <SelectTrigger className="w-[200px] h-9">
+                  <SelectValue placeholder="Select Client" />
+                </SelectTrigger>
+                <SelectContent>
+                  {profiles.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <Select
-              value={sourceType}
-              onValueChange={(val) => {
-                setSourceType(val);
-                // Set initial metrics to show all performance cards
-                if (val === "google_analytics") {
-                  setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cost_per_click", "total_impressions", "total_clicks", "ctr", "cpm", "cpl"]);
-                } else if (val === "facebook_ads") {
-                  setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cpc", "total_impressions", "total_reach", "total_clicks", "ctr", "cpm", "cpl"]);
-                }
-              }}
-              disabled={!selectedProfileId}
-            >
-              <SelectTrigger className="w-[180px] h-9">
-                <SelectValue placeholder="Select Platform" />
-              </SelectTrigger>
-              <SelectContent>
-                {selectedProfileId && profiles.find(p => p.id === selectedProfileId) ? (
-                  <>
-                    {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_google_active && (
-                      <SelectItem value="google_analytics">Google Ads</SelectItem>
-                    )}
-                    {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_facebook_active && (
-                      <SelectItem value="facebook_ads">Facebook Ads</SelectItem>
-                    )}
-                  </>
-                ) : (
-                  <SelectItem value="_no_platform" disabled>No platforms available</SelectItem>
-                )}
-              </SelectContent>
-            </Select>
-
-            <div className="flex flex-col sm:flex-row items-end gap-3 w-full sm:w-auto">
-              {/* Calendar 1: Metrics Selection */}
-              <div className="flex flex-col gap-1.5 w-full sm:w-auto">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
-                  <Calendar className="w-3 h-3 text-primary" />
-                  Metrics Period (Normal Date)
-                </span>
-                <DateRangePicker
-                  value={dateRangeValue}
-                  onChange={(range) => {
-                    setDateRangeValue(range);
-                    const s = format(range.from, "yyyy-MM-dd");
-                    const e = format(range.to, "yyyy-MM-dd");
-                    setStartDate(s);
-                    setEndDate(e);
-                    
-                    if (selectedProfileId && sourceType) {
-                      loadBaseline(s, e, sourceType, selectedProfileId);
-                    }
-                  }}
-                  disabled={!sourceType}
-                  showComparison={false}
-                />
-              </div>
-
-              {/* Comparison Selection (Dropdown Only) */}
-              <div className="flex flex-col gap-1.5 w-full sm:w-auto">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
-                  <Activity className="w-3 h-3 text-blue-500" />
-                  Comparison
-                </span>
-                <Select
-                  value={comparisonMode}
-                  onValueChange={(val) => {
-                    setComparisonMode(val);
-                  }}
-                  disabled={!sourceType}
-                >
-                  <SelectTrigger className="w-[180px] h-9">
-                    <SelectValue placeholder="No Comparison" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No Comparison</SelectItem>
-                    <SelectItem value="today">Today v/s Yesterday</SelectItem>
-                    <SelectItem value="7days">Last 7 Days v/s Previous 7 Days</SelectItem>
-                    <SelectItem value="14days">Last 14 Days v/s Previous 14 Days</SelectItem>
-                    <SelectItem value="month">This Month v/s Last Month</SelectItem>
-                    <SelectItem value="year">This Year v/s Last Year</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <Select
+                value={sourceType}
+                onValueChange={(val) => {
+                  setSourceType(val);
+                  // Set initial metrics to show all performance cards
+                  if (val === "google_analytics") {
+                    setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cost_per_click", "total_impressions", "total_clicks", "ctr", "cpm", "cpl"]);
+                  } else if (val === "facebook_ads") {
+                    setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cpc", "total_impressions", "total_reach", "total_clicks", "ctr", "cpm", "cpl"]);
+                  }
+                }}
+                disabled={!selectedProfileId}
+              >
+                <SelectTrigger className="w-[180px] h-9">
+                  <SelectValue placeholder="Select Platform" />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectedProfileId && profiles.find(p => p.id === selectedProfileId) ? (
+                    <>
+                      {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_google_active && (
+                        <SelectItem value="google_analytics">Google Ads</SelectItem>
+                      )}
+                      {profiles.find(p => p.id === selectedProfileId)?.credentials?.is_facebook_active && (
+                        <SelectItem value="facebook_ads">Facebook Ads</SelectItem>
+                      )}
+                    </>
+                  ) : (
+                    <SelectItem value="_no_platform" disabled>No platforms available</SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
             </div>
 
-            {/* Redundant Apply button and Comparison Select removed as they are now integrated into DateRangePicker */}
+            <div className="flex flex-col gap-1.5 w-full sm:w-auto">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                <Calendar className="w-3 h-3 text-primary" />
+                Metrics Period (Normal Date)
+              </span>
+              <DateRangePicker
+                value={dateRangeValue}
+                onChange={(range) => {
+                  setDateRangeValue(range);
+                  const s = format(range.from, "yyyy-MM-dd");
+                  const e = format(range.to, "yyyy-MM-dd");
+                  setStartDate(s);
+                  setEndDate(e);
+
+                  if (selectedProfileId && sourceType) {
+                    loadBaseline(s, e, sourceType, selectedProfileId);
+                  }
+                }}
+                disabled={!sourceType}
+                showComparison={false}
+              />
+            </div>
           </div>
-          <p className="text-muted-foreground">
+
+          <p className="text-muted-foreground mt-4">
             {isClient
               ? "Performance summary for your marketing campaigns."
               : "Real-time performance analytics for your active campaigns."}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 self-start sm:self-center">
           {!isClient && (
             <>
               <DropdownMenu>
@@ -763,11 +734,11 @@ export default function MarketingDashboard() {
                       )}
                     >
                       {view.name}
-                      {view.isDefault && (
+                      {/* {view.isDefault && (
                         <Badge variant="secondary" className="ml-2 text-xs">
                           Default
                         </Badge>
-                      )}
+                      )} */}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -778,7 +749,7 @@ export default function MarketingDashboard() {
               </Button>
             </>
           )}
-          <Button>Export Report</Button>
+          {/* <Button>Export Report</Button> */}
         </div>
       </div>
 
@@ -829,6 +800,36 @@ export default function MarketingDashboard() {
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 animate-fade-in">
               {kpiCards}
+            </div>
+
+            {/* Comparison Selection moved below cards */}
+            <div className="flex flex-col gap-1.5 p-4 bg-muted/40 rounded-xl border border-dashed w-full sm:w-[250px]">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                <Activity className="w-3 h-3 text-blue-500" />
+                Select Comparison
+              </span>
+              <Select
+                value={comparisonMode}
+                onValueChange={(val) => {
+                  setComparisonMode(val);
+                }}
+                disabled={!sourceType}
+              >
+                <SelectTrigger className="h-9 bg-background">
+                  <SelectValue placeholder="No Comparison" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Comparison</SelectItem>
+                  <SelectItem value="today">Today v/s Yesterday</SelectItem>
+                  <SelectItem value="7days">Last 7 Days v/s Previous 7 Days</SelectItem>
+                  <SelectItem value="14days">Last 14 Days v/s Previous 14 Days</SelectItem>
+                  <SelectItem value="month">This Month v/s Last Month</SelectItem>
+                  <SelectItem value="year">This Year v/s Last Year</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground mt-1 px-1">
+                Select a period to compare your performance data.
+              </p>
             </div>
 
             {/* Comparison Metrics Section */}
