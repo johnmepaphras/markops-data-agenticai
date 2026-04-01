@@ -16,7 +16,7 @@ import { ErrorBanner } from "@/components/ui/error-states";
 import { DashboardService } from "@/services/dashboard.service";
 import { useAuth } from "@/lib/auth-context";
 import { Input } from "@/components/ui/input";
-import { Search, Calendar, BarChart3 } from "lucide-react";
+import { Search, Calendar, BarChart3, RefreshCw } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { DateRangePicker, DateRangeValue } from "@/components/ui/date-range-picker";
 import { startOfMonth } from "date-fns";
 import { mockCampaigns } from "@/lib/mock-data";
@@ -72,6 +73,32 @@ export default function CampaignPerformance() {
   const { toast } = useToast();
 
   const data = useMemo(() => getCampaignData(dateRange, platform), [dateRange, platform]);
+
+  const [hasRefreshedGoogle, setHasRefreshedGoogle] = useState(false);
+  const [isRefreshingLive, setIsRefreshingLive] = useState(false);
+
+  const handleRefreshLive = async () => {
+    if (!selectedProfileId || platform !== "google") return;
+    try {
+      setIsRefreshingLive(true);
+      await DashboardService.requestLiveGoogleData();
+      
+      const newEndDate = new Date();
+      const formattedEndDate = format(newEndDate, "yyyy-MM-dd");
+      
+      setDateRangeValue({
+        from: dateRangeValue.from,
+        to: newEndDate
+      });
+      setEndDate(formattedEndDate);
+      setHasRefreshedGoogle(true);
+      setHasDateSelected(true);
+    } catch (err) {
+      console.error("Failed to refresh live data:", err);
+    } finally {
+      setIsRefreshingLive(false);
+    }
+  };
 
   // Simulate initial loading
   // useEffect(() => {
@@ -194,9 +221,15 @@ export default function CampaignPerformance() {
 
   useEffect(() => {
     if (user && selectedProfileId && hasDateSelected) {
-      loadCampaigns(startDate, endDate);
+      if (platform === "google" && !hasRefreshedGoogle) {
+          setCampaigns([]);
+          setIsLoading(false);
+      } else {
+          loadCampaigns(startDate, endDate);
+      }
     } else {
       setCampaigns([]);
+      setIsLoading(false);
     }
 
     // Update URL search params
@@ -217,7 +250,7 @@ export default function CampaignPerformance() {
     updatedParams.set("end_date", endDate);
 
     setSearchParams(updatedParams);
-  }, [platform, user, sortBy, sortOrder, startDate, endDate, searchQuery]);
+  }, [platform, user, sortBy, sortOrder, startDate, endDate, searchQuery, hasRefreshedGoogle]);
 
   const filteredCampaigns = useMemo(() => {
     if (!searchQuery) return campaigns;
@@ -255,6 +288,7 @@ export default function CampaignPerformance() {
                 setSelectedProfileId(val);
                 setPlatform("all");
                 setSourceType("");
+                setHasRefreshedGoogle(false);
                 if (val && sourceType) setHasDateSelected(true);
               }}
             >
@@ -275,6 +309,7 @@ export default function CampaignPerformance() {
               onValueChange={(val) => {
                 setPlatform(val === "facebook_ads" ? "meta" : val === "google_analytics" ? "google" : "all");
                 setSourceType(val);
+                setHasRefreshedGoogle(false);
                 if (selectedProfileId && val) setHasDateSelected(true);
               }}
               disabled={!selectedProfileId}
@@ -298,6 +333,19 @@ export default function CampaignPerformance() {
                 )}
               </SelectContent>
             </Select>
+
+            {platform === "google" && (
+              <Button 
+                variant="outline" 
+                size="icon"
+                onClick={handleRefreshLive} 
+                disabled={isRefreshingLive || !selectedProfileId}
+                className="h-9 w-9"
+                title="Refresh Live Data"
+              >
+                <RefreshCw className={cn("w-4 h-4", isRefreshingLive && "animate-spin")} />
+              </Button>
+            )}
           </div>
         </div>
 
@@ -346,7 +394,7 @@ export default function CampaignPerformance() {
                   setHasDateSelected(true);
                   // loadCampaigns is already reactive to conditions in useEffect
                 }}
-                disabled={!selectedProfileId}
+                disabled={!selectedProfileId || (platform === "google" && !hasRefreshedGoogle)}
                 showComparison={false}
               />
             </div>
@@ -404,16 +452,22 @@ export default function CampaignPerformance() {
       )} */}
 
       {/* Campaign List */}
-      {!hasDateSelected || !selectedProfileId ? (
+      {!hasDateSelected || !selectedProfileId || (platform === "google" && !hasRefreshedGoogle) ? (
         <div className="flex flex-col items-center justify-center min-h-[400px] text-muted-foreground gap-4 animate-fade-in bg-card rounded-xl border border-dashed p-12 mt-6">
           <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
             <BarChart3 className="w-8 h-8 opacity-20" />
           </div>
           <div className="text-center">
             <p className="text-xl font-bold text-foreground">No Data Available</p>
-            <p className="text-sm text-muted-foreground mt-2 max-w-xs mx-auto">
-              Please select a <span className="text-primary font-medium">client</span> and {" "}
-              <span className="text-primary font-medium">date range</span> to see your campaigns.
+            <p className="text-sm text-muted-foreground mt-2 max-w-xs mx-auto flex flex-col gap-1">
+              {platform === "google" && !hasRefreshedGoogle ? (
+                <>Please click <span className="text-primary font-medium">Refresh Live Data</span> to sync and view your campaigns.</>
+              ) : (
+                <>
+                  <span>Please select a <span className="text-primary font-medium">client</span> and</span>
+                  <span><span className="text-primary font-medium">date range</span> to see your campaigns.</span>
+                </>
+              )}
             </p>
           </div>
         </div>

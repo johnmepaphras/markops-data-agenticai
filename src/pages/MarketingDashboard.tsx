@@ -21,6 +21,7 @@ import {
   BarChart3,
   Megaphone,
   Calendar,
+  RefreshCw,
 } from "lucide-react";
 import {
   Select,
@@ -436,6 +437,36 @@ export default function MarketingDashboard() {
     if (hasSearched) loadBaseline();
   };
 
+  const [isRefreshingLive, setIsRefreshingLive] = useState(false);
+  const [hasRefreshedGoogle, setHasRefreshedGoogle] = useState(false);
+
+  const handleRefreshLive = async () => {
+    if (!selectedProfileId || !sourceType) return;
+    try {
+      setIsRefreshingLive(true);
+      await DashboardService.requestLiveGoogleData();
+      
+      const newEndDate = new Date();
+      const formattedEndDate = format(newEndDate, "yyyy-MM-dd");
+      
+      setDateRangeValue({
+        from: dateRangeValue.from,
+        to: newEndDate
+      });
+      setEndDate(formattedEndDate);
+      setHasRefreshedGoogle(true);
+      
+      await loadBaseline(startDate, formattedEndDate, sourceType, selectedProfileId);
+      if (comparisonMode !== "none") {
+        await loadComparison(startDate, formattedEndDate, sourceType, selectedProfileId);
+      }
+    } catch (err) {
+      console.error("Failed to refresh live data:", err);
+    } finally {
+      setIsRefreshingLive(false);
+    }
+  };
+
   const handleLoadView = (viewId: string) => {
     const view = savedViews.find((v) => v.id === viewId);
     if (view) {
@@ -566,13 +597,20 @@ export default function MarketingDashboard() {
 
   useEffect(() => {
     if (selectedProfileId && sourceType) {
-      loadBaseline();
-      
-      // Sync comparison if active
-      if (comparisonMode !== "none") {
-        loadComparison();
-      } else {
+      if (sourceType === "facebook_ads" || (sourceType === "google_analytics" && hasRefreshedGoogle)) {
+        loadBaseline();
+        
+        // Sync comparison if active
+        if (comparisonMode !== "none") {
+          loadComparison();
+        } else {
+          setComparisonData(null);
+        }
+      } else if (sourceType === "google_analytics" && !hasRefreshedGoogle) {
+        setDashboardData(null);
+        setChartData([]);
         setComparisonData(null);
+        setHasSearched(false);
       }
 
       // If no metrics are selected, set defaults
@@ -584,7 +622,7 @@ export default function MarketingDashboard() {
         }
       }
     }
-  }, [sourceType, selectedProfileId]);
+  }, [sourceType, selectedProfileId, hasRefreshedGoogle]);
 
   useEffect(() => {
     if (selectedProfileId && sourceType && comparisonMode !== "none") {
@@ -663,6 +701,7 @@ export default function MarketingDashboard() {
                   value={sourceType}
                   onValueChange={(val) => {
                     setSourceType(val);
+                    setHasRefreshedGoogle(false);
                     if (val === "google_analytics") {
                       setSelectedMetricIds(["total_spend", "total_leads", "active_campaigns", "cost_per_click", "total_impressions", "total_clicks", "ctr", "cpm", "cpl"]);
                     } else if (val === "facebook_ads") {
@@ -692,10 +731,23 @@ export default function MarketingDashboard() {
               </div>
 
               {!isClient && (
-                <Button variant="outline" onClick={() => setCustomizerOpen(true)} className="h-9">
-                  <Settings2 className="w-4 h-4 mr-2" />
-                  Customize
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" onClick={() => setCustomizerOpen(true)} className="h-9">
+                    <Settings2 className="w-4 h-4 mr-2" />
+                    Customize
+                  </Button>
+                  {sourceType === "google_analytics" && (
+                    <Button 
+                      variant="outline" 
+                      onClick={handleRefreshLive} 
+                      disabled={isRefreshingLive || !selectedProfileId || !sourceType}
+                      className="h-9"
+                      title="Refresh Live Data"
+                    >
+                      <RefreshCw className={cn("w-4 h-4", isRefreshingLive && "animate-spin")} />
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -717,7 +769,7 @@ export default function MarketingDashboard() {
                     loadBaseline(s, e, sourceType, selectedProfileId);
                   }
                 }}
-                disabled={!sourceType}
+                disabled={!sourceType || (sourceType === "google_analytics" && !hasRefreshedGoogle)}
                 showComparison={false}
               />
             </div>
@@ -754,9 +806,15 @@ export default function MarketingDashboard() {
           <div className="text-center">
             <p className="text-xl font-bold text-foreground">No Data Available</p>
             <p className="text-sm text-muted-foreground mt-2 max-w-xs mx-auto flex items-center justify-center flex-wrap gap-1">
-              Please select a <span className="text-primary font-medium">client</span>, 
-              then choose a <span className="text-primary font-medium">platform</span> and
-              <span className="text-primary font-medium">date range</span> to see your performance metrics.
+              {sourceType === "google_analytics" && !hasRefreshedGoogle ? (
+                <>Please click <span className="text-primary font-medium">Refresh Live Data</span> to sync and view your metrics.</>
+              ) : (
+                <>
+                  Please select a <span className="text-primary font-medium">client</span>, 
+                  then choose a <span className="text-primary font-medium">platform</span> and
+                  <span className="text-primary font-medium">date range</span> to see your performance metrics.
+                </>
+              )}
             </p>
           </div>
         </div>

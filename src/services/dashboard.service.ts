@@ -70,4 +70,8 @@ export const DashboardService = {
     return api.get(`/analytics/campaign-comparison/${campaign_id}/${start_date}/${end_date}/${previous_start_date}/${previous_end_date}`);
   },
 
+  requestLiveGoogleData() {
+    return api.get("/analytics/request-live-google-data");
+  },
+
 };
