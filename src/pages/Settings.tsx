@@ -16,6 +16,8 @@ import { SecuritySettings } from "@/components/settings/SecuritySettings";
 import { BillingSettings } from "@/components/settings/BillingSettings";
 import { AdvancedSettings } from "@/components/settings/AdvancedSettings";
 import { AccessProfileSettings } from "@/components/settings/AccessProfileSettings";
+import { RoleSettings } from "@/components/settings/RoleSettings";
+import { PermissionSettings } from "@/components/settings/PermissionSettings";
 import { ClientAccessSettings } from "@/components/settings/ClientAccessSettings";
 import { useAuth } from "@/lib/auth-context";
 
@@ -143,6 +145,10 @@ export default function SettingsPage() {
         );
       case "access-profiles":
         return <AccessProfileSettings />;
+      case "roles":
+        return <RoleSettings />;
+      case "permissions":
+        return <PermissionSettings />;
       case "client-access":
         return <ClientAccessSettings />;
       case "workspace":

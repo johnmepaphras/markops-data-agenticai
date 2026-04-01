@@ -2,7 +2,9 @@ import api from "./api";
 
 export interface AccessProfileCredentials {
     is_facebook_active?: boolean;
+    is_facebook_verified?: boolean;
     is_google_active?: boolean;
+    is_google_verified?: boolean;
     FACEBOOK_APP_ID?: string;
     FACEBOOK_APP_SECRET?: string;
     FACEBOOK_ACCESS_TOKEN?: string;
@@ -11,7 +13,7 @@ export interface AccessProfileCredentials {
     GOOGLE_ADS_DEVELOPER_TOKEN?: string;
     GOOGLE_ADS_REFRESH_TOKEN?: string;
     GOOGLE_ADS_CUSTOMER_ID?: string;
-    [key: string]: any; // Allow flexibility but define known keys
+    [key: string]: any;
 }
 
 export interface AccessProfile {

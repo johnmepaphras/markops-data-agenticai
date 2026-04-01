@@ -5,6 +5,8 @@ import { Sparkline } from "./Sparkline";
 import { cn } from "@/lib/utils";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { useEffect, useState } from "react";
+import { formatCompactNumber, formatFullNumber } from "@/lib/format-utils";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface KPICardProps {
   title: string;
@@ -28,49 +30,53 @@ interface KPICardProps {
   suffix?: string;
 }
 
-function AnimatedNumber({ 
-  value, 
-  prefix = "", 
+function AnimatedNumber({
+  value,
+  prefix = "",
   suffix = "",
-  duration = 800 
-}: { 
-  value: number; 
-  prefix?: string; 
+  duration = 800,
+  showFull = false,
+  decimals = 2
+}: {
+  value: number;
+  prefix?: string;
   suffix?: string;
   duration?: number;
+  showFull?: boolean;
+  decimals?: number;
 }) {
   const [displayValue, setDisplayValue] = useState(0);
-  
+
   useEffect(() => {
     const startTime = Date.now();
     const startValue = displayValue;
-    
+
     const animate = () => {
       const elapsed = Date.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      
+
       // Easing function (ease-out-cubic)
       const eased = 1 - Math.pow(1 - progress, 3);
-      
+
       const current = startValue + (value - startValue) * eased;
       setDisplayValue(current);
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       }
     };
-    
+
     requestAnimationFrame(animate);
   }, [value, duration]);
-  
-  const formattedValue = displayValue >= 1000 
-    ? new Intl.NumberFormat("en-US", { 
-        notation: displayValue >= 1000000 ? "compact" : "standard",
-        maximumFractionDigits: displayValue >= 1000 ? 0 : 1 
-      }).format(displayValue)
-    : displayValue.toFixed(displayValue % 1 === 0 ? 0 : 1);
-  
-  return <span>{prefix}{formattedValue}{suffix}</span>;
+
+  const currencyCode = prefix === "₹" ? "INR" : prefix === "$" ? "USD" : "INR";
+  const isCurrency = prefix === "₹" || prefix === "$";
+
+  const formattedValue = showFull
+    ? formatFullNumber(displayValue, isCurrency, currencyCode, decimals)
+    : formatCompactNumber(displayValue, isCurrency, currencyCode);
+
+  return <span>{isCurrency ? "" : prefix}{formattedValue}{suffix}</span>;
 }
 
 export function KPICard({
@@ -88,19 +94,20 @@ export function KPICard({
   prefix = "",
   suffix = "",
 }: KPICardProps) {
+  const [showFull, setShowFull] = useState(false);
   const getProgressColor = (value: number) => {
     if (value < 80) return "bg-success";
     if (value <= 95) return "bg-warning";
     return "bg-destructive";
   };
-  
+
   const getSparklineColor = () => {
     if (change === undefined) return "primary";
     if (change > 0) return "success";
     if (change < 0) return "destructive";
     return "primary";
   };
-  
+
   const getBadgeVariant = (variant: string) => {
     switch (variant) {
       case "success": return "success";
@@ -109,13 +116,19 @@ export function KPICard({
       default: return "secondary";
     }
   };
-  
-  const numericValue = typeof value === "string" 
-    ? parseFloat(value.replace(/[^0-9.-]/g, "")) 
+
+  const isIntegerMetric = title.toLowerCase().includes("active campaigns") || 
+      title.toLowerCase().includes("leads") || 
+      title.toLowerCase().includes("impressions") || 
+      title.toLowerCase().includes("clicks") || 
+      title.toLowerCase().includes("reach") || 
+      title.toLowerCase().includes("conversions");
+  const numericValue = typeof value === "string"
+    ? parseFloat(value.replace(/[^0-9.-]/g, ""))
     : value;
 
   return (
-    <Card 
+    <Card
       variant="metric"
       className={cn(
         "p-5 cursor-pointer hover:border-primary/40 transition-all duration-300 group",
@@ -127,39 +140,59 @@ export function KPICard({
       <div className="space-y-3">
         {/* Header */}
         <div className="flex items-start justify-between">
-          <p className="text-sm font-medium text-muted-foreground">{title}</p>
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-medium text-muted-foreground">{title}</p>
+          </div>
           {badge && (
             <Badge variant={getBadgeVariant(badge.variant)} className="text-xs">
               {badge.text}
             </Badge>
           )}
         </div>
-        
+
         {/* Value */}
         <div className="space-y-1">
           <p className="text-3xl font-bold tracking-tight tabular-nums">
             {animateValue && !isNaN(numericValue) ? (
-              <AnimatedNumber value={numericValue} prefix={prefix} suffix={suffix} />
+              <AnimatedNumber
+                value={numericValue}
+                prefix={prefix}
+                suffix={suffix}
+                showFull={true}
+                decimals={isIntegerMetric ? 0 : 2}
+              />
             ) : (
-              <span>{prefix}{value}{suffix}</span>
+              <span>
+                {(() => {
+                  const currencyCode = prefix === "₹" ? "INR" : prefix === "$" ? "USD" : "INR";
+                  const isCurrency = prefix === "₹" || prefix === "$";
+                  const formatted = formatFullNumber(
+                    Number(numericValue || 0),
+                    isCurrency,
+                    currencyCode,
+                    isIntegerMetric ? 0 : 2
+                  );
+                  return (isCurrency ? "" : prefix) + formatted + suffix;
+                })()}
+              </span>
             )}
           </p>
           {subtitle && (
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           )}
         </div>
-        
+
         {/* Progress Bar */}
         {progress?.showBar && (
           <div className="space-y-1.5">
-            <Progress 
-              value={progress.value} 
+            <Progress
+              value={progress.value}
               className="h-2"
             />
             <div className={cn(
               "h-2 rounded-full transition-all overflow-hidden bg-secondary"
             )}>
-              <div 
+              <div
                 className={cn(
                   "h-full rounded-full transition-all duration-500",
                   getProgressColor(progress.value)
@@ -169,18 +202,18 @@ export function KPICard({
             </div>
           </div>
         )}
-        
+
         {/* Sparkline */}
         {sparklineData && sparklineData.length > 0 && (
           <div className="pt-1">
-            <Sparkline 
-              data={sparklineData} 
+            <Sparkline
+              data={sparklineData}
               color={getSparklineColor()}
               height={28}
             />
           </div>
         )}
-        
+
         {/* Change Indicator */}
         {change !== undefined && (
           <div className="flex items-center gap-1.5 pt-1">
@@ -194,7 +227,7 @@ export function KPICard({
                 <TrendingDown className="w-3.5 h-3.5" />
               ) : null}
               <span>
-                {change > 0 ? "+" : ""}{typeof change === "number" && change % 1 !== 0 ? change.toFixed(1) : change}
+                {change > 0 ? "+" : ""}{typeof change === "number" ? change.toFixed(2) : change}
                 {changeLabel?.includes("x") ? "" : "%"}
               </span>
             </div>

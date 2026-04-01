@@ -25,9 +25,10 @@ import {
   UserPlus,
   ChevronDown,
   ChevronUp,
+  ArrowRight
 } from "lucide-react";
 import { Alert } from "@/lib/alerts-data";
-import { formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 
@@ -36,9 +37,11 @@ interface AlertCardProps {
   onAcknowledge: (id: string) => void;
   onDismiss: (id: string) => void;
   onSnooze: (id: string, duration: number) => void;
+  onReopen?: (id: string) => void;
+  onViewDetails?: (alert: Alert) => void | Promise<void>;
 }
 
-export function AlertCard({ alert, onAcknowledge, onDismiss, onSnooze }: AlertCardProps) {
+export function AlertCard({ alert, onAcknowledge, onDismiss, onSnooze, onReopen, onViewDetails }: AlertCardProps) {
   const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
 
@@ -132,16 +135,14 @@ export function AlertCard({ alert, onAcknowledge, onDismiss, onSnooze }: AlertCa
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">
               {getSeverityBadge()}
-              <span className="text-xs text-muted-foreground">
-                {formatDistanceToNow(new Date(alert.createdAt), { addSuffix: true })}
+              {getStatusBadge()}
+              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                {format(new Date(alert.createdAt), "MMM d, yyyy HH:mm")}
               </span>
             </div>
             <h3 className="font-semibold text-foreground">{alert.title}</h3>
             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1 capitalize">
-                {getCategoryIcon()}
-                {alert.category} Alert
-              </span>
               {alert.metadata?.platform && (
                 <>
                   <span>•</span>
@@ -150,12 +151,12 @@ export function AlertCard({ alert, onAcknowledge, onDismiss, onSnooze }: AlertCa
                   </Badge>
                 </>
               )}
-              {alert.metadata?.campaign && (
+              {alert.metadata?.campaign || alert.campaignId ? (
                 <>
                   <span>•</span>
-                  <span>{alert.metadata.campaign}</span>
+                  <span>{alert.metadata?.campaign || `Campaign: ${alert.campaignId}`}</span>
                 </>
-              )}
+              ) : null}
             </div>
           </div>
         </div>
@@ -175,24 +176,6 @@ export function AlertCard({ alert, onAcknowledge, onDismiss, onSnooze }: AlertCa
               <X className="w-4 h-4 mr-2" />
               Dismiss
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onSnooze(alert.id, 1)}>
-              <Clock className="w-4 h-4 mr-2" />
-              Snooze 1 hour
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onSnooze(alert.id, 3)}>
-              <Clock className="w-4 h-4 mr-2" />
-              Snooze 3 hours
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onSnooze(alert.id, 24)}>
-              <Clock className="w-4 h-4 mr-2" />
-              Snooze 24 hours
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <UserPlus className="w-4 h-4 mr-2" />
-              Assign
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -200,88 +183,130 @@ export function AlertCard({ alert, onAcknowledge, onDismiss, onSnooze }: AlertCa
       {/* Description */}
       <p className="text-sm text-muted-foreground mt-3">{alert.description}</p>
 
-      {/* Impact */}
-      <div className="flex items-center gap-2 mt-3">
-        <span className="text-xs font-medium text-muted-foreground">Impact:</span>
-        <Badge
-          variant="outline"
-          className={cn(
-            "text-xs",
-            alert.impactLevel === 'high' && "border-destructive/30 text-destructive",
-            alert.impactLevel === 'medium' && "border-warning/30 text-warning",
-            alert.impactLevel === 'low' && "border-info/30 text-info"
+      {/* Metric Details */}
+      {alert.metric && (
+        <div className="flex items-center gap-4 mt-3 p-2 rounded bg-muted/50 border border-border/50">
+          <div className="flex flex-col">
+            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Trigger Metric</span>
+            <span className="text-sm font-semibold capitalize">{alert.metric.replace(/_/g, ' ')}</span>
+          </div>
+          <div className="h-8 w-px bg-border/50" />
+          <div className="flex flex-col">
+            <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Current Value</span>
+            <span className="text-sm font-bold text-primary">
+              {typeof alert.currentValue === 'number'
+                ? (alert.currentValue % 1 !== 0 ? alert.currentValue.toFixed(2) : alert.currentValue)
+                : alert.currentValue}
+            </span>
+          </div>
+          {alert.changePercentage !== undefined && alert.changePercentage !== null && (
+            <>
+              <div className="h-8 w-px bg-border/50" />
+              <div className="flex flex-col">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Change</span>
+                <span className={cn(
+                  "text-sm font-bold",
+                  Number(alert.changePercentage) > 0 ? "text-success" : "text-destructive"
+                )}>
+                  {Number(alert.changePercentage) > 0 ? '+' : ''}{alert.changePercentage}%
+                </span>
+              </div>
+            </>
           )}
-        >
-          {alert.impactLevel.charAt(0).toUpperCase() + alert.impactLevel.slice(1)}
-        </Badge>
-      </div>
+        </div>
+      )}
 
       {/* Expandable Recommendations */}
-      <div className="mt-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-xs"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? (
-            <>
-              <ChevronUp className="w-3 h-3 mr-1" />
-              Hide Recommendations
-            </>
-          ) : (
-            <>
-              <ChevronDown className="w-3 h-3 mr-1" />
-              Show Recommendations ({alert.recommendations.length})
-            </>
-          )}
-        </Button>
+      {alert.recommendations && alert.recommendations.length > 0 && (
+        <div className="mt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? (
+              <>
+                <ChevronUp className="w-3 h-3 mr-1" />
+                Hide Recommendations
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-3 h-3 mr-1" />
+                Show Recommendations ({alert.recommendations.length})
+              </>
+            )}
+          </Button>
 
-        {expanded && (
-          <div className="mt-2 pl-4 border-l-2 border-border">
-            <p className="text-xs font-medium text-muted-foreground mb-2">Recommended Actions:</p>
-            <ul className="space-y-1">
-              {alert.recommendations.map((rec, idx) => (
-                <li key={idx} className="text-sm text-foreground flex items-start gap-2">
-                  <span className="text-primary">•</span>
-                  {rec}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+          {expanded && (
+            <div className="mt-2 pl-4 border-l-2 border-border">
+              <p className="text-xs font-medium text-muted-foreground mb-2">Recommended Actions:</p>
+              <ul className="space-y-1">
+                {alert.recommendations.map((rec, idx) => (
+                  <li key={idx} className="text-sm text-foreground flex items-start gap-2">
+                    <span className="text-primary">•</span>
+                    {rec}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Quick Actions */}
-      <div className="flex flex-wrap items-center gap-2 mt-4">
-        {alert.quickActions.map((action, idx) => (
-          <Button
-            key={idx}
-            variant={action.primary ? "default" : "outline"}
-            size="sm"
-            onClick={() => handleAction(action)}
-          >
-            {action.label}
-          </Button>
-        ))}
+      {(alert.quickActions.length > 0 || alert.status === 'open' || alert.status === 'acknowledged' || onViewDetails) && (
+        <div className="flex flex-wrap items-center gap-2 mt-4">
+          {alert.quickActions.map((action, idx) => (
+            <Button
+              key={idx}
+              variant={action.primary ? "default" : "outline"}
+              size="sm"
+              onClick={() => handleAction(action)}
+            >
+              {action.label}
+            </Button>
+          ))}
 
-        {alert.status === 'open' && (
-          <>
-            <Button variant="ghost" size="sm" onClick={() => onAcknowledge(alert.id)}>
-              <Check className="w-4 h-4 mr-1" />
-              Acknowledge
+          {alert.status === 'open' && (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => onAcknowledge(alert.id)}>
+                <Check className="w-4 h-4 mr-1" />
+                Acknowledge
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => onDismiss(alert.id)}>
+                <X className="w-4 h-4 mr-1" />
+                Dismiss
+              </Button>
+            </>
+          )}
+
+          {alert.status === 'acknowledged' && (
+            <>
+              {onReopen && (
+                <Button variant="ghost" size="sm" onClick={() => onReopen(alert.id)}>
+                  <Bell className="w-4 h-4 mr-1" />
+                  Open
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" onClick={() => onDismiss(alert.id)}>
+                <X className="w-4 h-4 mr-1" />
+                Dismiss
+              </Button>
+            </>
+          )}
+
+          {onViewDetails && (
+            <Button variant="outline" size="sm" onClick={() => onViewDetails(alert)} className="ml-auto">
+              View Details
+              <ArrowRight className="w-4 h-4 ml-1" />
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => onDismiss(alert.id)}>
-              <X className="w-4 h-4 mr-1" />
-              Dismiss
-            </Button>
-          </>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* Status Footer */}
       <div className="flex items-center gap-3 mt-4 pt-3 border-t border-border">
-        {getStatusBadge()}
         {alert.assignedTo && (
           <span className="text-xs text-muted-foreground">
             Assigned: {alert.assignedTo}
@@ -289,7 +314,7 @@ export function AlertCard({ alert, onAcknowledge, onDismiss, onSnooze }: AlertCa
         )}
         {alert.acknowledgedAt && (
           <span className="text-xs text-muted-foreground">
-            Acknowledged: {formatDistanceToNow(new Date(alert.acknowledgedAt), { addSuffix: true })}
+            Acknowledged: {format(new Date(alert.acknowledgedAt), "MMM d, h:mm a")}
           </span>
         )}
       </div>

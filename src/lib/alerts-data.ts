@@ -10,7 +10,7 @@ export interface AlertAction {
 export interface Alert {
   id: string;
   severity: 'critical' | 'warning' | 'info';
-  category: 'budget' | 'campaign' | 'lead' | 'social' | 'system';
+  category: 'budget' | 'campaign' | 'lead' | 'social' | 'system' | 'performance';
   title: string;
   description: string;
   impactLevel: 'high' | 'medium' | 'low';
@@ -22,6 +22,12 @@ export interface Alert {
   assignedTo?: string;
   status: 'open' | 'acknowledged' | 'resolved' | 'dismissed';
   metadata: Record<string, any>;
+  metric?: string;
+  currentValue?: number | string;
+  previousValue?: number | string;
+  changePercentage?: number | string;
+  campaignId?: string;
+  profileId?: string;
 }
 
 export interface AlertRule {
@@ -497,7 +503,7 @@ export const getAlertStats = (alerts: Alert[]) => {
   const warning = alerts.filter(a => a.severity === 'warning' && a.status === 'open').length;
   const info = alerts.filter(a => a.severity === 'info' && a.status === 'open').length;
   const avgResponseTime = 18; // Mock: 18 minutes average
-  
+
   return { critical, warning, info, avgResponseTime };
 };
 

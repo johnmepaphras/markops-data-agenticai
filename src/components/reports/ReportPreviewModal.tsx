@@ -1,9 +1,9 @@
-import { 
-  X, 
-  Download, 
-  Share2, 
-  Printer, 
-  ChevronLeft, 
+import {
+  X,
+  Download,
+  Share2,
+  Printer,
+  ChevronLeft,
   ChevronRight,
   TrendingUp,
   TrendingDown,
@@ -19,10 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { 
-  ReportTemplate, 
-  generateMockReportContent, 
-  ReportSection 
+import {
+  ReportTemplate,
+  generateMockReportContent,
+  ReportSection
 } from "@/lib/reports-data";
 import { format, subDays } from "date-fns";
 import {
@@ -75,7 +75,7 @@ export function ReportPreviewModal({
                 <div className="flex items-center gap-2">
                   <span className="text-xl font-bold">{metric.value}</span>
                   {metric.change !== undefined && (
-                    <Badge 
+                    <Badge
                       variant={metric.trend === 'up' ? 'default' : metric.trend === 'down' ? 'destructive' : 'secondary'}
                       className="text-xs"
                     >
@@ -146,6 +146,24 @@ export function ReportPreviewModal({
                 <span>{item}</span>
               </div>
             ))}
+          </div>
+        );
+
+      case 'image':
+        return (
+          <div className="space-y-2">
+            <div className="border rounded-lg overflow-hidden bg-muted/20">
+              <img
+                src={section.content.url}
+                alt={section.content.caption}
+                className="w-full h-auto max-h-[300px] object-cover"
+              />
+            </div>
+            {section.content.caption && (
+              <p className="text-xs text-muted-foreground italic text-center">
+                {section.content.caption}
+              </p>
+            )}
           </div>
         );
 

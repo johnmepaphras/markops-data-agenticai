@@ -25,7 +25,7 @@ export function BillingSettings() {
                   <Badge variant="success">Active</Badge>
                 </div>
                 <p className="text-2xl font-bold">
-                  $99<span className="text-sm font-normal text-muted-foreground">/month</span>
+                  $999<span className="text-sm font-normal text-muted-foreground">/month</span>
                 </p>
                 <p className="text-sm text-muted-foreground mt-1">
                   Billed monthly • Renews on Jan 15, 2025

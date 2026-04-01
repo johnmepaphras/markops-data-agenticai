@@ -22,6 +22,7 @@ import SettingsPage from "./pages/Settings";
 import Connectors from "./pages/Connectors";
 import Signup from "./pages/Signup";
 import CampaignDetailsPerformance from "./pages/CampaignDetails";
+import ReportDetail from "./pages/ReportDetail";
 
 const queryClient = new QueryClient();
 
@@ -52,7 +53,7 @@ const App = () => (
                 <Route path="/connectors" element={<Connectors />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/campaigns/:campaignId/:start/:end" element={<CampaignDetailsPerformance />} />
-
+                <Route path="/reports/:reportId" element={<ReportDetail />} />
               </Route>
 
               {/* Catch-all */}

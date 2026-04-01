@@ -33,7 +33,7 @@ export function AppHeader({ title, subtitle }: AppHeaderProps) {
               <Sparkles className="w-5 h-5 text-primary-foreground" />
             </div>
           </div>
-          
+
           {/* Desktop Title & Breadcrumbs */}
           <div className="hidden md:block">
             {title ? (
@@ -91,7 +91,7 @@ export function AppHeader({ title, subtitle }: AppHeaderProps) {
           </Button>
 
           {/* Notifications */}
-          <NotificationDropdown />
+          {/* <NotificationDropdown /> */}
 
           {/* User Dropdown */}
           <UserDropdown />

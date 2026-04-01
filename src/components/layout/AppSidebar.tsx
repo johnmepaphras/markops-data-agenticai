@@ -30,7 +30,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { mockMetrics } from "@/lib/mock-data";
 import { useAuth, getNavigationForRole, UserRole } from "@/lib/auth-context";
-import { useClientAccess } from "@/lib/client-access-config";
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Dashboard: LayoutDashboard,
@@ -44,11 +43,11 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   "Markops AI": Sparkles,
 };
 
-const workspaces = [
-  { id: "1", name: "TechCorp Inc.", role: "Admin" },
-  { id: "2", name: "Agency Client A", role: "Editor" },
-  { id: "3", name: "Agency Client B", role: "Viewer" },
-];
+// const workspaces = [
+//   { id: "1", name: "TechCorp Inc.", role: "Admin" },
+//   { id: "2", name: "Agency Client A", role: "Editor" },
+//   { id: "3", name: "Agency Client B", role: "Viewer" },
+// ];
 
 interface AppSidebarProps {
   collapsed: boolean;
@@ -77,9 +76,10 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
     logout();
     navigate("/login");
   };
+  // Get navigation items based on user role - use cached role or default to 'admin' for initial static render
+  const cachedRole = localStorage.getItem("user_role") as UserRole | null;
+  const navigation = getNavigationForRole(user?.role || cachedRole || "admin");
 
-  // Get navigation items based on user role
-  const navigation = user ? getNavigationForRole(user.role) : [];
 
   const bottomNav = [
     { name: "Settings", href: "/settings", icon: Settings },
@@ -154,7 +154,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
           const isHighlighted = 'highlight' in item && item.highlight;
           const Icon = iconMap[item.name] || LayoutDashboard;
           const badge = item.name === "Leads" ? "12" : item.name === "Alerts" ? mockMetrics.alertsUnread.toString() : undefined;
-          
+
           return (
             <NavLink
               key={item.name}
@@ -163,8 +163,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                 "relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200",
                 isActive
                   ? "bg-sidebar-accent text-sidebar-primary"
-                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                isHighlighted && !isActive && "bg-gradient-to-r from-primary/20 to-accent/20 border border-primary/30 hover:from-primary/30 hover:to-accent/30"
+                  : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
               )}
             >
               <Icon className={cn(
@@ -177,24 +176,24 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                   <span className={cn("flex-1", isHighlighted && "bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent font-semibold")}>
                     {item.name}
                   </span>
-                  {badge && (
+                  {/* {badge && (
                     <Badge
                       variant={item.name === "Alerts" ? "critical" : "secondary"}
                       className="h-5 min-w-5 flex items-center justify-center text-[10px]"
                     >
                       {badge}
                     </Badge>
-                  )}
+                  )} */}
                 </>
               )}
-              {collapsed && badge && (
+              {/* {collapsed && badge && (
                 <Badge
                   variant={item.name === "Alerts" ? "critical" : "secondary"}
                   className="absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center text-[9px] p-0"
                 >
                   {badge}
                 </Badge>
-              )}
+              )} */}
             </NavLink>
           );
         })}
@@ -223,7 +222,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
         })}
 
         {/* Workspace Selector */}
-        {!collapsed && (
+        {/* {!collapsed && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -238,8 +237,8 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                 <ChevronsUpDown className="w-4 h-4 text-sidebar-muted shrink-0" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent 
-              align="start" 
+            <DropdownMenuContent
+              align="start"
               className="w-56 bg-popover border-border shadow-lg"
               side="top"
             >
@@ -255,7 +254,7 @@ export function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+        )} */}
 
         {/* User Profile */}
         <div
